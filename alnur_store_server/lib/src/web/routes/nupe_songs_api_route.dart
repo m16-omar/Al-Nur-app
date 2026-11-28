@@ -8,6 +8,7 @@ import '../../generated/protocol.dart';
 import '../../nupe/nupe_listener_service.dart';
 import '../../security/input_sanitizer.dart';
 import '../../security/rate_limiter.dart';
+import 'nupe_media.dart';
 
 /// Dedicated Nupe Songs Studio admin account.
 ///
@@ -689,6 +690,39 @@ class NupeSongsApiRoute extends Route {
               .toSet()
               .union({-1})));
       return _jsonResponse(_reportJson(report, {for (final l in people) l.id!: l}));
+    }
+
+    // ---- Nupe Studio: file uploads (songs, artwork, images) — admin only ----
+    if (normalizedPath == '/api/studio/uploads' ||
+        normalizedPath.startsWith('/api/studio/uploads/')) {
+      if (_StudioAdminAuth.validate(request) == null) {
+        return _jsonResponse({'error': 'Nupe Studio admin sign-in required.'},
+            statusCode: 401);
+      }
+      final m = RegExp(r'^/api/studio/uploads(?:/([a-f0-9]{32})(/complete)?)?$')
+          .firstMatch(normalizedPath);
+      if (m == null) return _jsonResponse({'error': 'Not found'}, statusCode: 404);
+      final id = m.group(1);
+      final complete = m.group(2) != null;
+      (int, Map<String, dynamic>) r;
+      if (id == null && request.method == Method.post) {
+        Map<String, dynamic> data;
+        try {
+          data = jsonDecode(await request.readAsString(maxLength: 4096)) as Map<String, dynamic>;
+        } catch (_) {
+          return _jsonResponse({'error': 'Invalid request body.'}, statusCode: 400);
+        }
+        r = NupeUploads.start(data);
+      } else if (id != null && !complete && request.method == Method.put) {
+        r = await NupeUploads.chunk(id, request);
+      } else if (id != null && complete && request.method == Method.post) {
+        r = await NupeUploads.complete(session, request, id);
+      } else if (id != null && !complete && request.method == Method.delete) {
+        r = NupeUploads.cancel(id);
+      } else {
+        return _jsonResponse({'error': 'Method not allowed'}, statusCode: 405);
+      }
+      return _jsonResponse(r.$2, statusCode: r.$1);
     }
 
     // ---- Listener presence: any request carrying a valid listener token ----

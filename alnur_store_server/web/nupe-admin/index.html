@@ -230,6 +230,21 @@
     .ds .hint { margin-top: 5px; font-size: 11px; color: var(--faint); }
 
     /* ---- Track form: audio & artwork preview ---- */
+    .ds .upl-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+    .ds .upl-row > .field { flex: 1 1 auto; min-width: 0; }
+    .ds .upl-btn { flex-shrink: 0; white-space: nowrap; }
+    .ds .upl-drag { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 10px; }
+    .ds .upl-prog { margin-top: 6px; }
+    .ds .upl-bar { height: 4px; border-radius: 999px; background: var(--border-strong); overflow: hidden; }
+    .ds .upl-bar > span { display: block; height: 100%; width: 0; background: var(--accent-strong); transition: width .2s; }
+    .ds .upl-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--muted); min-width: 0; }
+    .ds .upl-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .ds .upl-cancel { color: var(--muted); text-decoration: underline; background: none; border: 0; cursor: pointer; font-size: 11px; flex-shrink: 0; }
+    .ds .upl-prog[data-state="done"] .upl-text { color: var(--ok); }
+    .ds .upl-prog[data-state="error"] .upl-text { color: var(--danger); white-space: normal; }
+    .ds .upl-prog[data-state="done"] .upl-bar, .ds .upl-prog[data-state="error"] .upl-bar { display: none; }
+    .ds .upl-prog:not([data-state="uploading"]) .upl-cancel { display: none; }
+    @media (max-width: 420px) { .ds .upl-btn span { display: none; } .ds .upl-btn { padding: 0 10px; } }
     .ds [hidden] { display: none !important; }
     .ds .media-prev { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); padding: 10px; min-width: 0; }
     .ds .media-prev > [data-show] { display: none; }
@@ -4104,6 +4119,200 @@
     }
 
     // ------------------------------------------------------------
+    // FILE UPLOADS (songs, artwork, artist photos, playlist covers)
+    // Files go to the server in 1 MB chunks (/api/studio/uploads); the
+    // server checks the real file type, stores it and returns a public URL,
+    // which is written into the existing URL field. Pasting a link still works.
+    // ------------------------------------------------------------
+    const UPLOAD_LIMITS = { audio: 30 * 1024 * 1024, image: 10 * 1024 * 1024 };
+    const UPLOAD_ACCEPT = {
+      audio: 'audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac',
+      image: 'image/jpeg,image/png,image/webp,image/gif,image/avif,.jpg,.jpeg,.png,.webp,.gif,.avif',
+    };
+    const UPLOAD_FIELDS = [
+      { id: 'newTrackAudioUrl', kind: 'audio', after: () => trkAudioInput(true) },
+      { id: 'newTrackArtworkUrl', kind: 'image', after: () => trkArtInput(true) },
+      { id: 'newArtistImage', kind: 'image' },
+      { id: 'newAlbumArtwork', kind: 'image' },
+      { id: 'playlistCover', kind: 'image' },
+    ];
+    const activeUploads = new Map(); // inputId -> { controller, uploadId }
+
+    function fmtBytes(n) {
+      return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+    }
+    function uploadUi(inputId) { return document.getElementById('upl-' + inputId); }
+    function setUploadUi(inputId, state, text, pct) {
+      const box = uploadUi(inputId);
+      if (!box) return;
+      box.dataset.state = state;
+      box.hidden = state === 'idle';
+      box.querySelector('.upl-text').textContent = text || '';
+      box.querySelector('.upl-bar > span').style.width = (pct || 0) + '%';
+      const btn = document.querySelector(`[data-upload-for="${inputId}"]`);
+      if (btn) btn.disabled = state === 'uploading';
+    }
+
+    function pickUpload(inputId) {
+      const cfg = UPLOAD_FIELDS.find(f => f.id === inputId);
+      if (!cfg || activeUploads.has(inputId)) return;
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = UPLOAD_ACCEPT[cfg.kind];
+      picker.onchange = () => { if (picker.files && picker.files[0]) uploadToField(inputId, picker.files[0]); };
+      picker.click();
+    }
+
+    async function uploadToField(inputId, file) {
+      const cfg = UPLOAD_FIELDS.find(f => f.id === inputId);
+      if (!cfg) return;
+      if (activeUploads.has(inputId)) { showToast('An upload is already running for this field', 'error'); return; }
+      const label = cfg.kind === 'audio' ? 'audio file' : 'image';
+      const looksRight = cfg.kind === 'audio'
+        ? (/^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(file.name))
+        : (/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type) || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name));
+      if (!looksRight) {
+        setUploadUi(inputId, 'error', cfg.kind === 'audio' ? 'Choose an audio file (MP3, M4A, WAV, OGG or FLAC).' : 'Choose an image (JPG, PNG, WEBP, GIF or AVIF).');
+        return;
+      }
+      if (file.size > UPLOAD_LIMITS[cfg.kind]) {
+        setUploadUi(inputId, 'error', `That ${label} is ${fmtBytes(file.size)} — the limit is ${fmtBytes(UPLOAD_LIMITS[cfg.kind])}.`);
+        return;
+      }
+      const controller = new AbortController();
+      const job = { controller, uploadId: null };
+      activeUploads.set(inputId, job);
+      const name = file.name.length > 40 ? file.name.slice(0, 37) + '…' : file.name;
+      setUploadUi(inputId, 'uploading', `Uploading ${name}… 0%`, 0);
+      const fail = (msg) => {
+        activeUploads.delete(inputId);
+        setUploadUi(inputId, 'error', msg);
+      };
+      try {
+        const startRes = await studioFetch('/api/studio/uploads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: cfg.kind, filename: file.name, size: file.size }),
+          signal: controller.signal,
+        });
+        const start = await startRes.json().catch(() => ({}));
+        if (!startRes.ok) return fail(start.error || 'Upload could not start.');
+        job.uploadId = start.upload_id;
+        const chunk = start.chunk_size;
+        let sent = 0, index = 0;
+        while (sent < file.size) {
+          const part = file.slice(sent, Math.min(sent + chunk, file.size));
+          let ok = false, lastErr = 'Upload failed.';
+          for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+            try {
+              const r = await studioFetch(`/api/studio/uploads/${job.uploadId}?index=${index}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/octet-stream' },
+                body: part,
+                signal: controller.signal,
+              });
+              if (r.ok) { ok = true; break; }
+              const d = await r.json().catch(() => ({}));
+              lastErr = d.error || lastErr;
+              if (r.status < 500 && r.status !== 429) break; // not retryable
+            } catch (err) {
+              if (controller.signal.aborted) throw err;
+              lastErr = 'Network problem while uploading.';
+            }
+            await new Promise(res => setTimeout(res, 700 * (attempt + 1)));
+          }
+          if (!ok) return fail(lastErr);
+          sent += part.size; index++;
+          const pct = Math.round((sent / file.size) * 100);
+          setUploadUi(inputId, 'uploading', `Uploading ${name}… ${pct}% · ${fmtBytes(sent)} of ${fmtBytes(file.size)}`, pct);
+        }
+        setUploadUi(inputId, 'uploading', `Checking ${name}…`, 100);
+        const doneRes = await studioFetch(`/api/studio/uploads/${job.uploadId}/complete`, { method: 'POST', signal: controller.signal });
+        const done = await doneRes.json().catch(() => ({}));
+        if (!doneRes.ok || !done.url) return fail(done.error || 'Upload failed.');
+        activeUploads.delete(inputId);
+        const input = document.getElementById(inputId);
+        input.value = done.url;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (cfg.after) cfg.after();
+        setUploadUi(inputId, 'done', `Uploaded ${name} · ${fmtBytes(done.size)}`, 100);
+        showToast(cfg.kind === 'audio' ? 'Song uploaded' : 'Image uploaded');
+      } catch (err) {
+        activeUploads.delete(inputId);
+        if (controller.signal.aborted) { setUploadUi(inputId, 'idle'); return; }
+        setUploadUi(inputId, 'error', err.message || 'Upload failed.');
+      }
+    }
+
+    function cancelUpload(inputId) {
+      const job = activeUploads.get(inputId);
+      if (!job) { setUploadUi(inputId, 'idle'); return; }
+      job.controller.abort();
+      activeUploads.delete(inputId);
+      if (job.uploadId) studioFetch(`/api/studio/uploads/${job.uploadId}`, { method: 'DELETE' }).catch(() => {});
+      setUploadUi(inputId, 'idle');
+    }
+    // Cancels uploads inside a modal that is being closed.
+    function cancelUploadsIn(container) {
+      [...activeUploads.keys()].forEach(id => { if (container.contains(document.getElementById(id))) cancelUpload(id); });
+      UPLOAD_FIELDS.forEach(f => { const el = document.getElementById(f.id); if (el && container.contains(el) && !activeUploads.has(f.id)) setUploadUi(f.id, 'idle'); });
+    }
+
+    function enhanceUploadFields() {
+      UPLOAD_FIELDS.forEach(cfg => {
+        const input = document.getElementById(cfg.id);
+        if (!input || input.dataset.uploadReady) return;
+        input.dataset.uploadReady = '1';
+        const row = document.createElement('div');
+        row.className = 'upl-row';
+        input.parentNode.insertBefore(row, input);
+        row.appendChild(input);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary upl-btn';
+        btn.dataset.uploadFor = cfg.id;
+        btn.title = cfg.kind === 'audio' ? 'Upload an audio file from this device' : 'Upload an image from this device';
+        btn.innerHTML = '<i data-lucide="upload"></i><span>Upload</span>';
+        btn.addEventListener('click', () => pickUpload(cfg.id));
+        row.appendChild(btn);
+        const prog = document.createElement('div');
+        prog.className = 'upl-prog';
+        prog.id = 'upl-' + cfg.id;
+        prog.hidden = true;
+        prog.dataset.state = 'idle';
+        prog.innerHTML = '<div class="upl-bar"><span></span></div><div class="upl-line"><span class="upl-text"></span><button type="button" class="upl-cancel">Cancel</button></div>';
+        prog.querySelector('.upl-cancel').addEventListener('click', () => cancelUpload(cfg.id));
+        row.insertAdjacentElement('afterend', prog);
+        // Drag & drop a file onto the field.
+        const dropTargets = [row];
+        if (cfg.id === 'newTrackAudioUrl') dropTargets.push(document.getElementById('trkAudioPreview'));
+        if (cfg.id === 'newTrackArtworkUrl') dropTargets.push(document.getElementById('trkArtBox'));
+        dropTargets.filter(Boolean).forEach(t => {
+          t.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); t.classList.add('upl-drag'); } });
+          t.addEventListener('dragleave', () => t.classList.remove('upl-drag'));
+          t.addEventListener('drop', (e) => {
+            t.classList.remove('upl-drag');
+            const f = e.dataTransfer?.files?.[0];
+            if (!f) return;
+            e.preventDefault();
+            uploadToField(cfg.id, f);
+          });
+        });
+      });
+      lucide.createIcons();
+    }
+
+    // Don't save a form while one of its files is still uploading.
+    document.addEventListener('submit', (e) => {
+      const busy = [...activeUploads.keys()].some(id => e.target.contains(document.getElementById(id)));
+      if (busy) {
+        e.preventDefault();
+        e.stopPropagation();
+        showToast('Please wait for the upload to finish', 'error');
+      }
+    }, true);
+
+    // ------------------------------------------------------------
     // MODAL HELPERS
     // ------------------------------------------------------------
     function openModal(id) {
@@ -4191,6 +4400,7 @@
     }
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+      cancelUploadsIn(document.getElementById(id));   // stop any upload in this form
       if (id === 'addTrackModal') teardownTrackPreview();   // stop preview audio on close / cancel / Esc / save
     }
 
@@ -4245,6 +4455,7 @@
     applyStudioTheme(getSavedTheme() || document.documentElement.getAttribute('data-studio-theme') || 'dark');
 
     // INITIALIZATION
+    enhanceUploadFields();
     checkAuth();
   </script>
 </body>

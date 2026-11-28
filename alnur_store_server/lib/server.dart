@@ -12,6 +12,7 @@ import 'src/security/http_security.dart';
 import 'src/util/cloudflare_r2_config.dart';
 import 'src/util/email_service.dart';
 import 'src/web/routes/app_config_route.dart';
+import 'src/web/routes/nupe_media.dart';
 import 'src/web/routes/nupe_songs_api_route.dart';
 import 'src/web/routes/root.dart';
 
@@ -115,6 +116,9 @@ void run(List<String> args) async {
 
   // Setup Nupe Songs REST API endpoints
   pod.webServer.addRoute(NupeSongsApiRoute(), '/api/**');
+
+  // Uploaded Nupe songs / artwork stored in Serverpod database storage.
+  pod.webServer.addRoute(NupeMediaRoute(), '/media/**');
 
   // Checks if the flutter web app has been built and serves it if it has.
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
