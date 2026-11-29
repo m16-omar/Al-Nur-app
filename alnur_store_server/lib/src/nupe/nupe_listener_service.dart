@@ -296,7 +296,7 @@ class NupeListenerService {
         .where((p) => p != null && p.trim().isNotEmpty)
         .join(' ')
         .trim();
-    return name.isEmpty ? l.username : name;
+    return name.isEmpty ? l.email : name;
   }
 
   /// Profile returned to the listener app (`/api/auth/me`).

@@ -1757,6 +1757,7 @@ class NupeSongsApiRoute extends Route {
           'id': r['id'],
           'full_name': l == null ? 'Deleted listener' : NupeListenerService.fullName(l),
           'username': l?.username ?? '',
+          'email': l?.email ?? '',
           'count': r['count'],
         };
       }).toList(),
@@ -1842,6 +1843,7 @@ class NupeSongsApiRoute extends Route {
         'id': id,
         'full_name': l == null ? 'Deleted listener' : NupeListenerService.fullName(l),
         'username': l?.username ?? '',
+        'email': l?.email ?? '',
         'is_disabled': l?.isDisabled ?? false,
       };
     }

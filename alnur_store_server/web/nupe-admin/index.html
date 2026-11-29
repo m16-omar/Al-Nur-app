@@ -1155,14 +1155,6 @@
               <input type="text" id="newArtistName" required placeholder="e.g. Salihu Unity" class="field">
             </div>
             <div>
-              <label class="label" for="newArtistUsername">Username</label>
-              <div class="relative">
-                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 faint text-[13px] pointer-events-none">@</span>
-                <input type="text" id="newArtistUsername" placeholder="salihuunity" class="field !pl-6" pattern="[A-Za-z0-9]{1,40}" title="Letters and numbers only">
-              </div>
-              <p class="hint">Letters and numbers. Leave empty to generate it from the name.</p>
-            </div>
-            <div>
               <label class="label" for="newArtistImage">Photo URL</label>
               <input type="url" id="newArtistImage" placeholder="https://res.cloudinary.com/.../artist.png" class="field">
             </div>
@@ -2355,12 +2347,12 @@
     // PAGE: ARTISTS
     // ------------------------------------------------------------
     function artistIdentity(a) {
-      return identity({ img: a.image || '', name: a.name, sub: '@' + (a.username || ''), size: 36 });
+      return identity({ img: a.image || '', name: a.name, sub: (n => `${n} ${n === 1 ? 'song' : 'songs'}`)(artistSongs(a).length), size: 36 });
     }
     LIST_VIEWS.artists = {
-      noun: 'artists', source: 'artists', searchPlaceholder: 'Search name or @username…', minWidth: '700px', actionsW: '112px',
+      noun: 'artists', source: 'artists', searchPlaceholder: 'Search name or bio…', minWidth: '700px', actionsW: '112px',
       rows: () => artists, key: a => a.id,
-      searchText: a => [a.name, a.username, '@' + a.username, a.bio].join(' '),
+      searchText: a => [a.name, a.bio].join(' '),
       tabs: [
         { id: 'all', label: 'All', test: () => true },
         { id: 'active', label: 'Active', test: a => artistStatus(a) === 'active' },
@@ -2405,7 +2397,7 @@
         details: [['Songs', formatNumber(artistSongs(a).length)], ['Albums', formatNumber(artistAlbums(a).length)], ['Streams', formatNumber(sumStreams(artistSongs(a)))],
                   ['Joined', escapeHtml(formatDate(a.created_at))], ['Bio', escapeHtml(a.bio || '—')]],
       }),
-      csv: { filename: 'nupe-artists', columns: [['ID', a => a.id], ['Name', a => a.name], ['Username', a => a.username], ['Songs', a => artistSongs(a).length],
+      csv: { filename: 'nupe-artists', columns: [['ID', a => a.id], ['Name', a => a.name], ['Songs', a => artistSongs(a).length],
         ['Albums', a => artistAlbums(a).length], ['Streams', a => sumStreams(artistSongs(a))], ['Status', artistStatus], ['Joined', a => a.created_at || '']] },
       empty: { icon: 'mic-2', title: 'No artists yet', body: 'Add the performers behind your catalog.', action: '<button onclick="openAddArtistModal()" class="btn btn-primary"><i data-lucide="user-plus"></i>Add artist</button>' },
       errorText: 'Couldn’t load artists.',
@@ -2532,9 +2524,9 @@
     // ------------------------------------------------------------
     // PAGE: LISTENERS
     // ------------------------------------------------------------
-    function listenerName(u) { return u.full_name || u.username || u.email || 'Listener'; }
+    function listenerName(u) { return u.full_name || u.email || 'Listener'; }
     function listenerIdentity(u) {
-      return identity({ name: listenerName(u), sub: '@' + (u.username || ''), size: 34, online: u.is_online && !u.is_disabled });
+      return identity({ name: listenerName(u), sub: u.email || '', size: 34, online: u.is_online && !u.is_disabled });
     }
     function listenerStatus(u) {
       if (u.is_disabled) return statusBadge('disabled');
@@ -2547,9 +2539,9 @@
     }
     function listenerActivity(u) { return twoLine(u.last_activity || 'No activity yet', listenerActivityLine2(u), u.last_activity ? '' : 'faint'); }
     LIST_VIEWS.listeners = {
-      noun: 'listeners', source: 'users', searchPlaceholder: 'Search name, @username, email…', statCols: 'c4', minWidth: '700px', actionsW: '140px',
+      noun: 'listeners', source: 'users', searchPlaceholder: 'Search name or email…', statCols: 'c4', minWidth: '700px', actionsW: '140px',
       rows: () => listeners, key: u => u.id,
-      searchText: u => [u.full_name, u.username, '@' + u.username, u.email].join(' '),
+      searchText: u => [u.full_name, u.email].join(' '),
       tabs: [
         { id: 'all', label: 'All', test: () => true },
         { id: 'online', label: 'Online', test: u => u.is_online && !u.is_disabled },
@@ -2605,7 +2597,7 @@
         { label: 'Disable', icon: 'user-x', danger: true, fn: 'bulkListenersDisabled(true)' },
         { label: 'Enable', icon: 'user-check', fn: 'bulkListenersDisabled(false)' },
       ],
-      csv: { filename: 'nupe-listeners', columns: [['ID', u => u.id], ['Name', listenerName], ['Username', u => u.username], ['Email', u => u.email],
+      csv: { filename: 'nupe-listeners', columns: [['ID', u => u.id], ['Name', listenerName], ['Email', u => u.email],
         ['Status', u => u.is_disabled ? 'disabled' : u.is_online ? 'online' : 'offline'], ['Device', u => platformLabel(u.platform)], ['Last activity', u => u.last_activity || ''],
         ['Last active', u => u.last_seen_at || ''], ['Total streams', u => u.total_streams || 0], ['Joined', u => u.created_at]] },
       empty: { icon: 'users', title: 'No listeners found', body: 'Accounts appear here as soon as people sign up in the Nupe Songs app.' },
@@ -2621,11 +2613,11 @@
       const type = r.item_type.charAt(0).toUpperCase() + r.item_type.slice(1);
       return identity({ name: r.item_label || `${type} #${r.item_id}`, sub: `${type} · #${r.item_id}`, shape: 'square', size: 34, icon: REPORT_ICONS[r.item_type] || 'flag', tint: '#F0B04A' });
     }
-    function personLine(p) { return p ? twoLine(p.full_name, p.username ? '@' + p.username : '') : '<span class="faint">Anonymous</span>'; }
+    function personLine(p) { return p ? twoLine(p.full_name, p.email || '') : '<span class="faint">Anonymous</span>'; }
     LIST_VIEWS.moderation = {
       noun: 'reports', source: 'reports', searchPlaceholder: 'Search item, reason, reporter…', minWidth: '700px', actionsW: '150px', defaultTab: 'pending',
       rows: () => reports, key: r => r.id,
-      searchText: r => [r.item_label, r.item_type, r.reason, r.details, r.reporter && r.reporter.full_name, r.reporter && r.reporter.username].join(' '),
+      searchText: r => [r.item_label, r.item_type, r.reason, r.details, r.reporter && r.reporter.full_name, r.reporter && r.reporter.email].join(' '),
       tabs: [
         { id: 'pending', label: 'Pending', test: r => r.status === 'pending' },
         { id: 'approved', label: 'Approved', test: r => r.status === 'approved' },
@@ -2668,11 +2660,11 @@
       ],
       card: r => ({
         lead: reportIdentity(r), status: statusBadge(r.status), meta: escapeHtml(r.reason),
-        details: [['Reason', escapeHtml(r.reason)], ['Details', escapeHtml(r.details || '—')], ['Reported by', escapeHtml(r.reporter ? `${r.reporter.full_name} (@${r.reporter.username})` : 'Anonymous')],
-                  ['User involved', escapeHtml(r.target ? `${r.target.full_name} (@${r.target.username})` : '—')], ['Date', escapeHtml(formatDateTime(r.created_at))]],
+        details: [['Reason', escapeHtml(r.reason)], ['Details', escapeHtml(r.details || '—')], ['Reported by', escapeHtml(r.reporter ? r.reporter.full_name : 'Anonymous')],
+                  ['User involved', escapeHtml(r.target ? r.target.full_name : '—')], ['Date', escapeHtml(formatDateTime(r.created_at))]],
       }),
       csv: { filename: 'nupe-reports', columns: [['ID', r => r.id], ['Type', r => r.item_type], ['Item ID', r => r.item_id], ['Item', r => r.item_label || ''], ['Reason', r => r.reason],
-        ['Details', r => r.details || ''], ['Reported by', r => r.reporter ? r.reporter.username : ''], ['Status', r => r.status], ['Date', r => r.created_at]] },
+        ['Details', r => r.details || ''], ['Reported by', r => r.reporter ? r.reporter.full_name : ''], ['Status', r => r.status], ['Date', r => r.created_at]] },
       empty: { icon: 'shield-check', title: 'No reports found', body: 'When listeners report a song, playlist or comment in the app, it shows up here for review.' },
       errorText: 'Couldn’t load reports. If the server was just updated, redeploy it so the moderation API is available.', retry: 'loadReports()',
       footnote: 'Approve keeps the content. Remove unpublishes songs and playlists. Ban user disables the listener responsible. Dismiss closes the report without action.',
@@ -2982,7 +2974,7 @@
         box('chartTopSongs', rankList(d.top_songs.map(s => ({ value: s.count, lead: identity({ img: s.artwork || FALLBACK_COVER, name: s.title, sub: s.artist, shape: 'square', size: 32 }) }))));
         box('chartTopArtists', rankList(d.top_artists.map(a => ({ value: a.count, lead: identity({ img: a.image || '', name: a.name, size: 32 }), onClick: `viewSongsWhere('artist', ${attrJs(a.name)})` }))));
         box('chartTopGenres', rankList(d.top_genres.map(g => ({ value: g.count, color: g.color || null, lead: identity({ name: g.name, shape: 'square', size: 32, icon: 'tag', tint: g.color || '#71717A' }), onClick: `viewSongsWhere('genre', ${attrJs(g.name)})` }))));
-        box('chartTopListeners', rankList(d.top_listeners.map(u => ({ value: u.count, lead: identity({ name: u.full_name, sub: u.username ? '@' + u.username : '', size: 32 }), onClick: `openListenerDrawer(${Number(u.id)})` })),
+        box('chartTopListeners', rankList(d.top_listeners.map(u => ({ value: u.count, lead: identity({ name: u.full_name, sub: u.email || '', size: 32 }), onClick: `openListenerDrawer(${Number(u.id)})` })),
           { emptyBody: 'Only listeners who are signed in to the app are counted here.' }));
       } else {
         ['chartTopSongs', 'chartTopArtists', 'chartTopGenres', 'chartTopListeners'].forEach(id => box(id, ''));
@@ -3039,7 +3031,7 @@
         const ids = new Set(listeners.map(u => u.id));
         if (knownListenerIds && settings.notifyNewListener) {
           const fresh = listeners.filter(u => !knownListenerIds.has(u.id));
-          if (fresh.length === 1) notify(`New listener: ${listenerName(fresh[0])} (@${fresh[0].username})`);
+          if (fresh.length === 1) notify(`New listener: ${listenerName(fresh[0])}`);
           else if (fresh.length > 1) notify(`${fresh.length} new listeners signed up`);
         }
         knownListenerIds = ids;
@@ -3087,7 +3079,7 @@
       const u = listeners.find(x => x.id === id);
       if (!u) return;
       const disable = !u.is_disabled;
-      if (disable && !confirm(`Disable ${listenerName(u)} (@${u.username})? They won’t be able to sign in to the Nupe Songs app until you enable the account again.`)) return;
+      if (disable && !confirm(`Disable ${listenerName(u)}? They won’t be able to sign in to the Nupe Songs app until you enable the account again.`)) return;
       try {
         await setListenerDisabled(u, disable);
         showToast(disable ? `${listenerName(u)} disabled` : `${listenerName(u)} enabled`);
@@ -3112,7 +3104,7 @@
     async function deleteListener(id) {
       const u = listeners.find(x => x.id === id);
       if (!u) return;
-      if (!confirm(`Permanently delete ${listenerName(u)}’s account (@${u.username})? This can’t be undone.`)) return;
+      if (!confirm(`Permanently delete ${listenerName(u)}’s account? This can’t be undone.`)) return;
       try {
         const res = await studioFetch(`/api/studio/users/${id}`, { method: 'DELETE' });
         if (!res.ok) throw new Error('Server rejected delete');
@@ -3127,12 +3119,12 @@
     async function resetListenerPassword(id) {
       const u = listeners.find(x => x.id === id);
       if (!u) return;
-      if (!confirm(`Reset the password for ${listenerName(u)} (@${u.username})? Their current password will stop working.`)) return;
+      if (!confirm(`Reset the password for ${listenerName(u)}? Their current password will stop working.`)) return;
       try {
         const res = await studioFetch(`/api/studio/users/${id}/reset-password`, { method: 'POST' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.temporary_password) throw new Error(data.error || 'Couldn’t reset the password (the server may need redeploying).');
-        document.getElementById('passwordModalText').textContent = `Give this temporary password to ${listenerName(u)} (@${u.username}). They can sign in with it right away.`;
+        document.getElementById('passwordModalText').textContent = `Give this temporary password to ${listenerName(u)}. They can sign in with it right away.`;
         document.getElementById('passwordModalValue').value = data.temporary_password;
         openModal('passwordModal');
       } catch (err) {
@@ -3165,7 +3157,7 @@
       const footer = document.getElementById('drawerFooter');
       const header = (u) => `
         <div class="flex items-center gap-3 min-w-0">
-          <div class="flex-1 min-w-0">${identity({ name: listenerName(u), sub: '@' + u.username, size: 48, online: u.is_online && !u.is_disabled })}</div>
+          <div class="flex-1 min-w-0">${identity({ name: listenerName(u), sub: u.email || '', size: 48, online: u.is_online && !u.is_disabled })}</div>
           <div class="shrink-0">${listenerStatus(u)}</div>
         </div>`;
       body.innerHTML = (base ? header(base) : '') + '<div class="mt-6 space-y-3"><span class="skeleton block w-full h-16"></span><span class="skeleton block w-full h-32"></span><span class="skeleton block w-full h-40"></span></div>';
@@ -3209,7 +3201,6 @@
         <div class="mt-6"><p class="section-title mb-2">Profile</p>
           <div class="card px-3.5 py-1">
             <div class="dl-row"><span>Full name</span><span title="${escapeHtml(listenerName(u))}">${escapeHtml(listenerName(u))}</span></div>
-            <div class="dl-row"><span>Username</span><span>@${escapeHtml(u.username)}</span></div>
             <div class="dl-row"><span>Email</span><span title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</span></div>
             <div class="dl-row"><span>Current activity</span><span title="${escapeHtml(u.last_activity || '')}">${escapeHtml(u.last_activity || '—')}</span></div>
             <div class="dl-row"><span>Account ID</span><span class="num">${u.id}</span></div>
@@ -3262,7 +3253,7 @@
       const label = r.item_label || `${r.item_type} #${r.item_id}`;
       const confirms = {
         remove: r.item_type === 'song' || r.item_type === 'playlist' ? `Remove “${label}”? It will be unpublished and hidden from the app.` : `Mark “${label}” as removed?`,
-        ban: r.target ? `Ban ${r.target.full_name} (@${r.target.username})? Their account will be disabled.` : null,
+        ban: r.target ? `Ban ${r.target.full_name}? Their account will be disabled.` : null,
       };
       if (confirms[action] && !confirm(confirms[action])) return;
       try {
@@ -3552,8 +3543,6 @@
         image: document.getElementById('newArtistImage').value,
         bio: document.getElementById('newArtistBio').value,
       };
-      const username = document.getElementById('newArtistUsername').value.trim().replace(/^@/, '');
-      if (username) payload.username = username;
       const editingId = editingArtistId;
       await withBusy(e.target, async () => {
         try {
@@ -4381,7 +4370,6 @@
       if (!a) return;
       editingArtistId = id;
       document.getElementById('newArtistName').value = a.name || '';
-      document.getElementById('newArtistUsername').value = a.username || '';
       document.getElementById('newArtistImage').value = a.image || '';
       document.getElementById('newArtistBio').value = a.bio || '';
       setFormMode('addArtistModal', 'addArtistTitle', true, ['Add artist', 'Edit artist'], ['Save artist', 'Save changes']);
