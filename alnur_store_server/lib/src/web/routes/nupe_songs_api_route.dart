@@ -202,6 +202,7 @@ class NupeSongsApiRoute extends Route {
     return {
       ...s,
       'status': s['status'] ?? 'published',
+      'lyrics_translation': s['lyrics_translation'] ?? '',
       'uploaded_at': s['uploaded_at'],
       'stream_count': _streamCounts[idStr] ?? 0,
       'download_count': _downloadCounts[idStr] ?? 0,
@@ -387,6 +388,15 @@ class NupeSongsApiRoute extends Route {
           'detail': 'Too many requests. Please wait a moment and try again.',
         })),
       );
+
+  /// Lyrics (original and English translation) are plain text / LRC:
+  /// normalise line endings, drop control characters, cap the size.
+  static String _cleanLyrics(dynamic value) {
+    if (value is! String) return '';
+    var v = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    v = v.replaceAll(RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]'), '');
+    return v.length > 50000 ? v.substring(0, 50000) : v;
+  }
 
   /// Keeps only http(s) URLs in catalog media fields (blocks javascript:).
   static void _cleanUrls(Map<String, dynamic> data) {
@@ -855,7 +865,8 @@ class NupeSongsApiRoute extends Route {
           'artwork': data['artwork'] ?? data['artwork_url'] ?? 'https://res.cloudinary.com/dnexiputv/image/upload/albums/Emigun_Cover.png',
           'artwork_url': data['artwork'] ?? data['artwork_url'] ?? 'https://res.cloudinary.com/dnexiputv/image/upload/albums/Emigun_Cover.png',
           'duration_ms': data['duration_ms'] ?? 210000,
-          'lyrics': data['lyrics'] ?? '',
+          'lyrics': _cleanLyrics(data['lyrics']),
+          'lyrics_translation': _cleanLyrics(data['lyrics_translation']),
           'is_favorited': false,
           'status': data['status'] == 'draft' ? 'draft' : 'published',
           'uploaded_at': DateTime.now().toUtc().toIso8601String(),
@@ -909,7 +920,9 @@ class NupeSongsApiRoute extends Route {
             'artwork_url': data['artwork'],
           },
           if (data.containsKey('duration_ms')) 'duration_ms': data['duration_ms'],
-          if (data.containsKey('lyrics')) 'lyrics': data['lyrics'],
+          if (data.containsKey('lyrics')) 'lyrics': _cleanLyrics(data['lyrics']),
+          if (data.containsKey('lyrics_translation'))
+            'lyrics_translation': _cleanLyrics(data['lyrics_translation']),
           if (data['status'] == 'published' || data['status'] == 'draft')
             'status': data['status'],
         };

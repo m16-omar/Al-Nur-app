@@ -230,6 +230,34 @@
     .ds .hint { margin-top: 5px; font-size: 11px; color: var(--faint); }
 
     /* ---- Track form: audio & artwork preview ---- */
+    /* ---- Lyrics editor ---- */
+    .ds .lyr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+    .ds .lyr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .ds .lyr-status { font-size: 11px; color: var(--faint); margin-left: auto; }
+    .ds .lyr-status.ok { color: var(--ok); }
+    .ds .lyr-checks { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--warn); padding-left: 0; list-style: none; }
+    .ds .lyr-checks li { display: flex; gap: 6px; align-items: flex-start; }
+    .ds .lyr-checks li::before { content: "⚠"; flex-shrink: 0; }
+    .ds .lyr-checks li.err { color: var(--danger); }
+    .ds .lyr-preview { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); padding: 10px 12px; text-align: center; min-height: 92px; display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+    .ds .lyr-pv-line { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
+    .ds .lyr-pv-line.cur { font-size: 15px; font-weight: 600; color: var(--text); white-space: normal; transition: color .2s; }
+    .ds .lyr-pv-tr { font-size: 12px; color: var(--accent); min-height: 0; }
+    .ds .lyr-sync { margin-top: 8px; border: 1px solid var(--accent-soft); border-radius: 12px; background: var(--panel); padding: 10px; box-shadow: 0 0 0 3px var(--accent-soft); }
+    .ds .lyr-sync-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .ds .lyr-sync-list { max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; }
+    .ds .lyr-sync-list li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; font-size: 12.5px; color: var(--muted); cursor: pointer; border-bottom: 1px solid var(--border); }
+    .ds .lyr-sync-list li:last-child { border-bottom: 0; }
+    .ds .lyr-sync-list li .t { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--faint); width: 62px; flex-shrink: 0; }
+    .ds .lyr-sync-list li.done .t { color: var(--ok); }
+    .ds .lyr-sync-list li.cur { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+    .ds .lyr-sync-list li .x { min-width: 0; overflow-wrap: anywhere; }
+    .ds .lyr-sync-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .ds .lyr-sync-spacer { flex: 1; }
+    .ds .lyr-stamp { height: 32px; }
+    .ds kbd { font-family: ui-monospace, monospace; font-size: 10px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--muted); }
+    .ds .lyr-stamp { flex: 1 1 100%; order: -1; justify-content: center; }
+    @media (max-width: 480px) { .ds .lyr-status { margin-left: 0; width: 100%; } .ds .lyr-sync-spacer { display: none; } }
     .ds .upl-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
     .ds .upl-row > .field { flex: 1 1 auto; min-width: 0; }
     .ds .upl-btn { flex-shrink: 0; white-space: nowrap; }
@@ -1127,10 +1155,55 @@
               <span id="trkTestAudio" class="link-chip" hidden></span>
               <span id="trkTestArt" class="link-chip" hidden></span>
             </div>
-            <div>
-              <label class="label" for="newTrackLyrics">Lyrics</label>
-              <textarea id="newTrackLyrics" rows="4" placeholder="[00:00.00] Intro music..." class="field font-mono !text-[12px]"></textarea>
-              <p class="hint">Plain text or synchronised LRC format.</p>
+            <div id="lyrEditor">
+              <div class="lyr-head">
+                <label class="label" for="newTrackLyrics" id="lyrLabel" style="margin:0">Lyrics</label>
+                <div class="seg" role="tablist" aria-label="Lyrics language">
+                  <button type="button" role="tab" class="active" data-lyr-tab="nupe" onclick="lyrSetTab('nupe')">Nupe</button>
+                  <button type="button" role="tab" data-lyr-tab="en" onclick="lyrSetTab('en')">English <span class="cnt" id="lyrEnCount"></span></button>
+                </div>
+              </div>
+              <div class="lyr-tools">
+                <button type="button" class="mini-btn" onclick="lyrOpenSync()" title="Play the song and stamp each line's time"><i data-lucide="timer"></i>Sync with audio</button>
+                <button type="button" class="mini-btn" id="lyrCopyTimes" onclick="lyrCopyTimings()" hidden title="Use the Nupe timestamps for the English lines"><i data-lucide="copy"></i>Copy Nupe timings</button>
+                <button type="button" class="mini-btn" onclick="lyrImport()"><i data-lucide="file-up"></i>Import .lrc</button>
+                <button type="button" class="mini-btn" onclick="lyrExport()"><i data-lucide="file-down"></i>Export .lrc</button>
+                <span class="lyr-status" id="lyrStatus"></span>
+              </div>
+              <textarea id="newTrackLyrics" rows="6" placeholder="[00:00.00] Intro music...&#10;[00:05.20] First line of the song" class="field font-mono !text-[12px]" oninput="lyrChanged()"></textarea>
+              <textarea id="newTrackLyricsEn" rows="6" hidden placeholder="English translation, one line per Nupe line.&#10;Tip: paste plain lines, then use “Copy Nupe timings”." class="field font-mono !text-[12px]" oninput="lyrChanged()" aria-label="English translation"></textarea>
+              <p class="hint">Plain text or synchronised LRC (<span class="font-mono">[mm:ss.xx] line</span>). Use <b>Sync with audio</b> to add the times while the song plays.</p>
+              <ul id="lyrChecks" class="lyr-checks" hidden></ul>
+
+              <!-- Live karaoke preview (follows the audio preview player) -->
+              <div id="lyrPreview" class="lyr-preview" hidden aria-live="off">
+                <div class="lyr-pv-line prev" id="lyrPvPrev"></div>
+                <div class="lyr-pv-line cur" id="lyrPvCur"></div>
+                <div class="lyr-pv-tr" id="lyrPvTr"></div>
+                <div class="lyr-pv-line next" id="lyrPvNext"></div>
+              </div>
+
+              <!-- Sync tool -->
+              <div id="lyrSync" class="lyr-sync" hidden>
+                <div class="lyr-sync-head">
+                  <div>
+                    <div class="text-[13px] font-semibold">Sync lyrics</div>
+                    <div class="hint" style="margin-top:2px">Press play, then tap <b>Stamp</b> (or <kbd>Space</kbd>) as each line starts. <kbd>⌫</kbd> undo · <kbd>←</kbd> back 3s</div>
+                  </div>
+                  <button type="button" class="icon-btn" onclick="lyrCloseSync(false)" aria-label="Close sync tool"><i data-lucide="x"></i></button>
+                </div>
+                <ol id="lyrSyncList" class="lyr-sync-list"></ol>
+                <div class="lyr-sync-bar">
+                  <button type="button" class="mini-btn" onclick="lyrNudge(-3)" title="Back 3 seconds"><i data-lucide="rewind"></i>3s</button>
+                  <button type="button" class="mini-btn" id="lyrSyncPlay" onclick="trkTogglePlay()"><i data-lucide="play"></i>Play</button>
+                  <span class="mp-time" id="lyrSyncTime">0:00.0</span>
+                  <button type="button" class="btn btn-primary lyr-stamp" onclick="lyrStamp()"><i data-lucide="stamp"></i>Stamp line</button>
+                  <button type="button" class="mini-btn" onclick="lyrUndo()" title="Undo last stamp"><i data-lucide="undo-2"></i>Undo</button>
+                  <span class="lyr-sync-spacer"></span>
+                  <button type="button" class="mini-btn" onclick="lyrCloseSync(false)">Cancel</button>
+                  <button type="button" class="btn btn-secondary" onclick="lyrCloseSync(true)"><i data-lucide="check"></i>Apply</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="px-5 py-3 border-t bd flex justify-end gap-2 shrink-0">
@@ -3464,6 +3537,7 @@
         audio_file: document.getElementById('newTrackAudioUrl').value,
         artwork: document.getElementById('newTrackArtworkUrl').value,
         lyrics: document.getElementById('newTrackLyrics').value,
+        lyrics_translation: document.getElementById('newTrackLyricsEn').value,
         status: document.getElementById('newTrackStatus').value,
       };
       const editingId = editingTrackId;
@@ -4060,6 +4134,8 @@
       submit.disabled = true;
       submit.textContent = 'Checking links...';
       try {
+        // Don't lose stamps if Save is pressed with the sync tool still open.
+        if (lyr.sync) lyrCloseSync(true);
         const audioUrl = trkEl('newTrackAudioUrl').value.trim();
         if (audioUrl) {
           const ok = await trkEnsureAudio();
@@ -4077,6 +4153,11 @@
             trkEl('newTrackArtworkUrl').focus();
             return false;
           }
+        }
+        const lyricErrors = lyrRunChecks().filter(x => x.err);
+        if (lyricErrors.length && !confirm(`The lyrics have ${lyricErrors.length} problem(s):\n• ${lyricErrors.slice(0, 3).map(x => x.text).join('\n• ')}\n\nSave anyway?`)) {
+          lyrEl('lyrChecks').scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return false;
         }
         return true;
       } finally {
@@ -4099,8 +4180,10 @@
       trkShowDetected();
       trkLoadAudio(trkEl('newTrackAudioUrl').value.trim());
       trkLoadArt(trkEl('newTrackArtworkUrl').value.trim());
+      lyrReset();
     }
     function teardownTrackPreview() {
+      if (typeof lyr !== 'undefined' && lyr.sync) { lyr.sync = null; document.getElementById('lyrSync').hidden = true; }
       clearTimeout(trk.audioTimer);
       clearTimeout(trk.artTimer);
       trkStopAudio();
@@ -4302,6 +4385,310 @@
     }, true);
 
     // ------------------------------------------------------------
+    // LYRICS EDITOR: Nupe + English tabs, checks, live preview,
+    // sync-with-audio tool, .lrc import / export.
+    // LRC lines look like "[mm:ss.xx] text"; several stamps per line
+    // ("[00:12.00][01:30.00] chorus") and tags like [ar:...] are allowed.
+    // ------------------------------------------------------------
+    const LYR_TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+    const LYR_META = /^\[(ar|ti|al|au|by|length|offset|re|ve|lang|#):[^\]]*\]$/i;
+    const lyr = { tab: 'nupe', parsed: { nupe: null, en: null }, timer: null, sync: null };
+    const lyrEl = (id) => document.getElementById(id);
+    const lyrBox = (tab) => lyrEl(tab === 'en' ? 'newTrackLyricsEn' : 'newTrackLyrics');
+
+    function lyrFmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60), s = sec - m * 60;
+      return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0');
+    }
+
+    // Parses text into { lines:[{n, time|null, text}], meta, problems, synced, total }
+    function lyrParse(text) {
+      const out = { lines: [], meta: 0, problems: [] };
+      (text || '').replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
+        const line = raw.trim();
+        if (!line) return;
+        if (LYR_META.test(line)) { out.meta++; return; }
+        const stamps = [];
+        let rest = line, m;
+        LYR_TIME.lastIndex = 0;
+        while ((m = /^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/.exec(rest))) {
+          const mins = +m[1], secs = +m[2];
+          const frac = m[3] ? +('0.' + m[3]) : 0;
+          if (secs >= 60) out.problems.push({ err: true, text: `Line ${i + 1}: “${m[0]}” has more than 59 seconds.` });
+          stamps.push(mins * 60 + secs + frac);
+          rest = rest.slice(m[0].length);
+        }
+        if (!stamps.length && /^\[[^\]]*\]/.test(line)) {
+          out.problems.push({ err: true, text: `Line ${i + 1}: timestamp “${line.match(/^\[[^\]]*\]/)[0]}” isn't in [mm:ss.xx] format.` });
+        }
+        const body = rest.trim();
+        if (stamps.length) stamps.forEach(t => out.lines.push({ n: i + 1, time: t, text: body }));
+        else out.lines.push({ n: i + 1, time: null, text: line });
+      });
+      out.synced = out.lines.filter(l => l.time != null).length;
+      out.total = out.lines.length;
+      return out;
+    }
+    // Lines in playback order (multi-stamp lines expanded).
+    function lyrTimeline(p) {
+      return p.lines.filter(l => l.time != null).slice().sort((a, b) => a.time - b.time);
+    }
+
+    function lyrSongLength() {
+      const d = trk.detected || parseInt(lyrEl('newTrackDuration').value, 10);
+      return isFinite(d) && d > 0 ? d : null;
+    }
+
+    function lyrRunChecks() {
+      const nupe = lyr.parsed.nupe = lyrParse(lyrBox('nupe').value);
+      const en = lyr.parsed.en = lyrParse(lyrBox('en').value);
+      const issues = [];
+      const check = (p, label) => {
+        p.problems.forEach(x => issues.push({ err: x.err, text: `${label} ${x.text}` }));
+        if (p.synced && p.synced < p.total) {
+          issues.push({ text: `${label} ${p.total - p.synced} line(s) have no timestamp — they will show at the start.` });
+        }
+        // Order is checked per written line (first stamp of each line).
+        let prev = null;
+        const firstStamp = new Map();
+        p.lines.forEach(l => { if (l.time != null && !firstStamp.has(l.n)) firstStamp.set(l.n, l); });
+        [...firstStamp.values()].forEach(l => {
+          if (prev && l.time < prev.time) issues.push({ text: `${label} Line ${l.n} (${lyrFmt(l.time)}) comes before line ${prev.n} (${lyrFmt(prev.time)}).` });
+          prev = l;
+        });
+        const len = lyrSongLength();
+        if (len) {
+          const late = p.lines.filter(l => l.time != null && l.time > len + 1);
+          if (late.length) issues.push({ err: true, text: `${label} ${late.length} line(s) start after the song ends (${trkFmt(len)}), e.g. line ${late[0].n} at ${lyrFmt(late[0].time)}.` });
+        }
+      };
+      check(nupe, 'Nupe:');
+      if (en.total) {
+        check(en, 'English:');
+        if (!en.synced && nupe.synced && en.total !== nupe.total) {
+          issues.push({ text: `English has ${en.total} lines but Nupe has ${nupe.total} — “Copy Nupe timings” works best with the same number of lines.` });
+        }
+      }
+      const ul = lyrEl('lyrChecks');
+      ul.innerHTML = issues.slice(0, 8).map(x => `<li class="${x.err ? 'err' : ''}">${escapeHtml(x.text)}</li>`).join('')
+        + (issues.length > 8 ? `<li>…and ${issues.length - 8} more</li>` : '');
+      ul.hidden = !issues.length;
+
+      const cur = lyr.parsed[lyr.tab];
+      const st = lyrEl('lyrStatus');
+      if (!cur.total) { st.textContent = lyr.tab === 'en' ? 'No translation yet' : 'No lyrics yet'; st.className = 'lyr-status'; }
+      else if (cur.synced === cur.total) { st.textContent = `${cur.total} lines · synced ✓`; st.className = 'lyr-status ok'; }
+      else if (cur.synced) { st.textContent = `${cur.synced} of ${cur.total} lines synced`; st.className = 'lyr-status'; }
+      else { st.textContent = `${cur.total} lines · plain text`; st.className = 'lyr-status'; }
+      lyrEl('lyrEnCount').textContent = en.total ? '✓' : '';
+      lyrUpdatePreview(true);
+      return issues;
+    }
+    function lyrChanged() {
+      clearTimeout(lyr.timer);
+      lyr.timer = setTimeout(lyrRunChecks, 250);
+    }
+
+    function lyrSetTab(tab) {
+      if (lyr.sync) lyrCloseSync(false);
+      lyr.tab = tab;
+      document.querySelectorAll('[data-lyr-tab]').forEach(b => {
+        b.classList.toggle('active', b.dataset.lyrTab === tab);
+        b.setAttribute('aria-selected', b.dataset.lyrTab === tab);
+      });
+      lyrBox('nupe').hidden = tab !== 'nupe';
+      lyrBox('en').hidden = tab !== 'en';
+      lyrEl('lyrLabel').htmlFor = lyrBox(tab).id;
+      lyrEl('lyrCopyTimes').hidden = tab !== 'en';
+      lyrRunChecks();
+    }
+
+    // English: reuse the Nupe timestamps, line by line.
+    function lyrCopyTimings() {
+      const nupe = lyrTimeline(lyrParse(lyrBox('nupe').value));
+      if (!nupe.length) { showToast('Sync the Nupe lyrics first, then copy their timings', 'error'); return; }
+      const en = lyrParse(lyrBox('en').value).lines.map(l => l.text);
+      if (!en.length) { showToast('Type or paste the English lines first', 'error'); return; }
+      const n = Math.min(en.length, nupe.length);
+      const lines = [];
+      for (let i = 0; i < en.length; i++) lines.push(i < n ? `[${lyrFmt(nupe[i].time)}] ${en[i]}` : en[i]);
+      lyrBox('en').value = lines.join('\n');
+      lyrRunChecks();
+      showToast(en.length === nupe.length ? `Copied ${n} timings` : `Copied ${n} timings — line counts differ (${en.length} vs ${nupe.length}), check the end`, en.length === nupe.length ? undefined : 'error');
+    }
+
+    // ---------- Live preview (follows the audio preview) ----------
+    function lyrUpdatePreview(force) {
+      const box = lyrEl('lyrPreview');
+      const nupe = lyr.parsed.nupe;
+      const a = trkAudioEl();
+      const ready = trk.audioState === 'ready' && nupe && nupe.synced > 0 && !lyr.sync;
+      box.hidden = !ready;
+      if (!ready) return;
+      const tl = lyrTimeline(nupe);
+      const t = a.currentTime;
+      let i = -1;
+      for (let k = 0; k < tl.length; k++) { if (t >= tl[k].time) i = k; else break; }
+      if (!force && i === lyr.lastPv) return;
+      lyr.lastPv = i;
+      lyrEl('lyrPvPrev').textContent = i > 0 ? tl[i - 1].text : '';
+      lyrEl('lyrPvCur').textContent = i >= 0 ? (tl[i].text || '♪') : (a.paused && t === 0 ? 'Press play to preview the lyrics' : '♪');
+      lyrEl('lyrPvNext').textContent = i + 1 < tl.length ? tl[i + 1].text : '';
+      // Translation: same timestamp if synced, otherwise same position.
+      let tr = '';
+      const en = lyr.parsed.en;
+      if (i >= 0 && en && en.total) {
+        const etl = lyrTimeline(en);
+        if (etl.length) {
+          let j = -1;
+          for (let k = 0; k < etl.length; k++) { if (t >= etl[k].time) j = k; else break; }
+          tr = j >= 0 ? etl[j].text : '';
+        } else {
+          tr = (en.lines[i] || {}).text || '';
+        }
+      }
+      lyrEl('lyrPvTr').textContent = tr;
+    }
+
+    // ---------- Sync tool ----------
+    function lyrOpenSync() {
+      const p = lyrParse(lyrBox(lyr.tab).value);
+      if (!p.total) { showToast('Type or paste the lyrics first (one line per row)', 'error'); lyrBox(lyr.tab).focus(); return; }
+      if (trk.audioState !== 'ready') { showToast('Add a working audio link (or upload the song) first', 'error'); return; }
+      // One entry per written line; keep existing first timestamps.
+      const seen = new Map();
+      p.lines.forEach(l => { if (!seen.has(l.n)) seen.set(l.n, { text: l.text, time: l.time }); });
+      const lines = [...seen.values()];
+      const firstOpen = lines.findIndex(l => l.time == null);
+      lyr.sync = { lines, cur: firstOpen === -1 ? 0 : firstOpen, history: [] };
+      lyrEl('lyrSync').hidden = false;
+      lyrEl('lyrPreview').hidden = true;
+      lyrRenderSync();
+      lyrEl('lyrSync').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function lyrRenderSync(scroll = true) {
+      const s = lyr.sync; if (!s) return;
+      const ol = lyrEl('lyrSyncList');
+      ol.innerHTML = s.lines.map((l, i) => `<li class="${l.time != null ? 'done' : ''} ${i === s.cur ? 'cur' : ''}" data-i="${i}"><span class="t">${l.time != null ? lyrFmt(l.time) : '--:--.--'}</span><span class="x">${escapeHtml(l.text || '♪ (instrumental)')}</span></li>`).join('');
+      ol.querySelectorAll('li').forEach(li => li.addEventListener('click', () => { s.cur = +li.dataset.i; lyrRenderSync(false); }));
+      if (scroll) {
+        const el = ol.querySelector('li.cur');
+        if (el) ol.scrollTop = Math.max(0, el.offsetTop - ol.clientHeight / 2 + el.clientHeight / 2);
+      }
+      lucide.createIcons();
+    }
+    function lyrStamp() {
+      const s = lyr.sync; if (!s) return;
+      if (s.cur >= s.lines.length) { showToast('All lines are stamped — press Apply'); return; }
+      const t = Math.max(0, trkAudioEl().currentTime - 0.15); // allow for reaction time
+      s.history.push({ i: s.cur, prev: s.lines[s.cur].time });
+      s.lines[s.cur].time = Math.round(t * 100) / 100;
+      s.cur = Math.min(s.cur + 1, s.lines.length);
+      lyrRenderSync();
+    }
+    function lyrUndo() {
+      const s = lyr.sync; if (!s || !s.history.length) return;
+      const h = s.history.pop();
+      s.lines[h.i].time = h.prev;
+      s.cur = h.i;
+      lyrRenderSync();
+    }
+    function lyrNudge(sec) {
+      const a = trkAudioEl();
+      if (isFinite(a.duration)) a.currentTime = Math.max(0, Math.min(a.duration, a.currentTime + sec));
+    }
+    function lyrCloseSync(apply) {
+      const s = lyr.sync; if (!s) return;
+      if (apply) {
+        lyrBox(lyr.tab).value = s.lines.map(l => (l.time != null ? `[${lyrFmt(l.time)}] ` : '') + l.text).join('\n');
+        const open = s.lines.filter(l => l.time == null).length;
+        showToast(open ? `Lyrics synced — ${open} line(s) still without a time` : 'Lyrics synced');
+      }
+      lyr.sync = null;
+      lyrEl('lyrSync').hidden = true;
+      trkAudioEl().pause();
+      lyrRunChecks();
+    }
+    function lyrSyncTick() {
+      if (!lyr.sync) return;
+      const a = trkAudioEl();
+      lyrEl('lyrSyncTime').textContent = trkFmt(a.currentTime) + '.' + Math.floor((a.currentTime % 1) * 10);
+      const btn = lyrEl('lyrSyncPlay');
+      const playing = !a.paused;
+      if (btn.dataset.playing !== String(playing)) {
+        btn.dataset.playing = String(playing);
+        btn.innerHTML = `<i data-lucide="${playing ? 'pause' : 'play'}"></i>${playing ? 'Pause' : 'Play'}`;
+        lucide.createIcons();
+      }
+    }
+    (function wireLyrics() {
+      const a = trkAudioEl();
+      if (!a) return;
+      ['timeupdate', 'seeked', 'play', 'pause'].forEach(ev => a.addEventListener(ev, () => { lyrUpdatePreview(ev !== 'timeupdate'); lyrSyncTick(); }));
+      ['loadedmetadata', 'emptied'].forEach(ev => a.addEventListener(ev, () => lyrRunChecks()));
+      // Sync-tool keys (only while the tool is open and you're not typing).
+      document.addEventListener('keydown', (e) => {
+        if (!lyr.sync || lyrEl('addTrackModal').classList.contains('hidden')) return;
+        if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+        if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); lyrStamp(); }
+        else if (e.key === 'Backspace') { e.preventDefault(); lyrUndo(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); lyrNudge(-3); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); lyrCloseSync(false); }
+      }, true);
+    })();
+
+    // ---------- Import / export ----------
+    function lyrImport() {
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = '.lrc,.txt,text/plain';
+      picker.onchange = async () => {
+        const f = picker.files && picker.files[0];
+        if (!f) return;
+        if (f.size > 200 * 1024) { showToast('That file is too big for lyrics (max 200 KB)', 'error'); return; }
+        let text = await f.text();
+        text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+        if (/[\u0000-\u0008]/.test(text)) { showToast('That doesn’t look like a text lyrics file', 'error'); return; }
+        const box = lyrBox(lyr.tab);
+        if (box.value.trim() && !confirm(`Replace the current ${lyr.tab === 'en' ? 'English' : 'Nupe'} lyrics with “${f.name}”?`)) return;
+        box.value = text.trim();
+        lyrRunChecks();
+        const p = lyr.parsed[lyr.tab];
+        showToast(`Imported ${p.total} lines${p.synced ? ` (${p.synced} synced)` : ''}`);
+      };
+      picker.click();
+    }
+    function lyrExport() {
+      const p = lyrParse(lyrBox(lyr.tab).value);
+      if (!p.total) { showToast('Nothing to export yet', 'error'); return; }
+      const title = lyrEl('newTrackTitle').value.trim() || 'lyrics';
+      const len = lyrSongLength();
+      const head = [
+        `[ti:${title}]`,
+        lyrEl('newTrackArtist').value.trim() ? `[ar:${lyrEl('newTrackArtist').value.trim()}]` : '',
+        lyrEl('newTrackAlbum').value.trim() ? `[al:${lyrEl('newTrackAlbum').value.trim()}]` : '',
+        len ? `[length:${trkFmt(len)}]` : '',
+        `[lang:${lyr.tab === 'en' ? 'en' : 'nup'}]`,
+        '[by:Nupe Studio]',
+      ].filter(Boolean);
+      const body = lyrBox(lyr.tab).value.split('\n').filter(l => !LYR_META.test(l.trim()));
+      const blob = new Blob([head.concat(body).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80)}${lyr.tab === 'en' ? ' (English)' : ''}.lrc`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // Called when the song form opens / closes.
+    function lyrReset() {
+      if (lyr.sync) { lyr.sync = null; lyrEl('lyrSync').hidden = true; }
+      lyr.lastPv = undefined;
+      lyrSetTab('nupe');
+    }
+
+    // ------------------------------------------------------------
     // MODAL HELPERS
     // ------------------------------------------------------------
     function openModal(id) {
@@ -4360,6 +4747,7 @@
       document.getElementById('newTrackAudioUrl').value = t.audio_file || t.stream_url || '';
       document.getElementById('newTrackArtworkUrl').value = t.artwork || t.artwork_url || '';
       document.getElementById('newTrackLyrics').value = t.lyrics || '';
+      document.getElementById('newTrackLyricsEn').value = t.lyrics_translation || '';
       document.getElementById('newTrackStatus').value = songStatus(t);
       setFormMode('addTrackModal', 'addTrackTitle', true, ['Add song', 'Edit song'], ['Save song', 'Save changes']);
       openModal('addTrackModal');
