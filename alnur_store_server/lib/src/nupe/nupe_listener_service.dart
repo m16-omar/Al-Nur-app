@@ -66,23 +66,29 @@ class NupeListenerService {
   // ---------------------------------------------------------------------------
   // Password hashing
   //
-  // New hashes use Argon2id (OWASP minimum: 19 MiB memory, 2 passes, 1 lane)
-  // in PHC format ("$argon2id$..."), computed in a background isolate.
-  // Older PBKDF2-HMAC-SHA256 hashes ("60000$salt$hash") still verify and are
-  // upgraded to Argon2id on the next successful sign-in.
+  // New hashes use Argon2id in PHC format ("$argon2id$..."), computed in a
+  // background isolate, with the same cost Serverpod uses for its own email
+  // accounts (4 MiB, 3 passes, 1 lane). The heavier OWASP profile (19 MiB,
+  // 2 passes) took ~9 s per sign-in on the Serverpod Cloud instance.
+  // Older hashes (PBKDF2 "60000$salt$hash", or Argon2 with other costs)
+  // still verify and are re-hashed on the next successful sign-in.
   // ---------------------------------------------------------------------------
 
   static final Argon2HashUtil _argon2 = Argon2HashUtil(
     hashPepper: 'nupe-listener-v1',
     hashSaltLength: 16,
-    parameters: Argon2HashParameters(memory: 19456, iterations: 2, lanes: 1),
+    parameters: Argon2HashParameters(memory: _argonMemoryKiB, iterations: _argonIterations, lanes: 1),
   );
+  static const _argonMemoryKiB = 4096;
+  static const _argonIterations = 3;
+  static const _argonCostTag = 'm=$_argonMemoryKiB,t=$_argonIterations,p=1';
 
   static Future<String> hashPassword(String password) =>
       _argon2.createHashFromString(secret: password);
 
-  /// True for hashes that should be upgraded to Argon2id.
-  static bool needsRehash(String stored) => !stored.startsWith(r'$argon2');
+  /// True for hashes that should be re-hashed with the current settings.
+  static bool needsRehash(String stored) =>
+      !stored.startsWith(r'$argon2id$') || !stored.contains(_argonCostTag);
 
   static Future<bool> verifyPassword(String password, String stored) async {
     if (stored.startsWith(r'$argon2')) {
