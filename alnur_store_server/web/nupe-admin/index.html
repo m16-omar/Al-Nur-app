@@ -739,6 +739,7 @@
             <span class="nav-count !ml-0" id="navCountUsers"></span>
           </span>
         </button>
+        <button onclick="switchTab('requests')" data-tab="requests" class="tab-btn nav-item"><i data-lucide="inbox"></i><span>Song requests</span><span class="nav-badge hidden" id="navBadgeRequests" title="Song requests waiting"></span></button>
         <button onclick="switchTab('moderation')" data-tab="moderation" class="tab-btn nav-item"><i data-lucide="shield-alert"></i><span>Moderation</span><span class="nav-badge hidden" id="navBadgeReports" title="Reports waiting for review"></span></button>
 
         <p class="nav-label">Insights</p>
@@ -867,6 +868,7 @@
         <section id="view-genres" class="view hidden space-y-4" data-listview="genres"></section>
         <section id="view-playlists" class="view hidden space-y-4" data-listview="playlists"></section>
         <section id="view-listeners" class="view hidden space-y-4" data-listview="listeners"></section>
+        <section id="view-requests" class="view hidden space-y-4" data-listview="requests"></section>
         <section id="view-moderation" class="view hidden space-y-4" data-listview="moderation"></section>
 
         <!-- CHARTS -->
@@ -927,7 +929,7 @@
                   <select id="setLandingPage" class="field">
                     <option value="dashboard">Dashboard</option><option value="songs">Songs</option><option value="albums">Albums</option>
                     <option value="artists">Artists</option><option value="genres">Genres</option><option value="playlists">Playlists</option>
-                    <option value="listeners">Listeners</option><option value="moderation">Moderation</option><option value="charts">Charts</option>
+                    <option value="listeners">Listeners</option><option value="requests">Song requests</option><option value="moderation">Moderation</option><option value="charts">Charts</option>
                   </select>
                 </div>
                 <div class="set-row">
@@ -971,6 +973,10 @@
                 <div class="set-row">
                   <div><label class="label" for="setNotifyReports">New reports</label><p class="hint !mt-0">Show a message when content is reported.</p></div>
                   <label class="switch"><input type="checkbox" id="setNotifyReports"><span></span></label>
+                </div>
+                <div class="set-row">
+                  <div><label class="label" for="setNotifyRequests">Song requests</label><p class="hint !mt-0">Show a message when a listener requests a song.</p></div>
+                  <label class="switch"><input type="checkbox" id="setNotifyRequests"><span></span></label>
                 </div>
                 <div class="set-row">
                   <div><label class="label" for="setDesktopNotify">Desktop notifications</label><p class="hint !mt-0" id="setDesktopHint">Also show alerts as system notifications.</p></div>
@@ -1408,6 +1414,7 @@
     let genres = [];
     let playlists = [];
     let reports = [];
+    let songRequests = [];
     let listeners = [];
     let currentTrack = null;
     let currentUser = null;
@@ -1568,7 +1575,7 @@
     const SETTINGS_KEY = 'nupe_studio_settings';
     const DEFAULT_SETTINGS = {
       studioName: 'Nupe Songs', landingPage: 'dashboard', pageSize: 20, refreshSeconds: 30,
-      notifyNewListener: true, notifyReports: true, desktopNotifications: false,
+      notifyNewListener: true, notifyReports: true, notifyRequests: true, desktopNotifications: false,
     };
     function loadSettings() {
       try { return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
@@ -1586,7 +1593,7 @@
     let dataLoadState = 'idle'; // idle | loading | ready | error
     // Per-source load state so every page can show loading / error / empty correctly
     const SRC = { songs: 'idle', artists: 'idle', albums: 'idle', genres: 'idle', playlists: 'idle',
-                  users: 'idle', reports: 'idle', overview: 'idle', charts: 'idle', analytics: 'idle' };
+                  users: 'idle', reports: 'idle', requests: 'idle', overview: 'idle', charts: 'idle', analytics: 'idle' };
 
     function escapeHtml(value) {
       return String(value == null ? '' : value)
@@ -1671,6 +1678,8 @@
       rejected:  { label: 'Rejected',    color: 'var(--danger)' },
       banned:    { label: 'User banned', color: 'var(--danger)' },
       dismissed: { label: 'Dismissed',   color: 'var(--faint)', dim: true },
+      added:     { label: 'Added',       color: 'var(--ok)' },
+      declined:  { label: 'Declined',    color: 'var(--faint)', dim: true },
       featured:  { label: 'Featured',    color: 'var(--accent)' },
       warning:   { label: 'Attention',   color: 'var(--warn)' },
     };
@@ -1859,6 +1868,7 @@
         renderPage(currentTab);
         loadUsers({ silent: true });
         loadReports({ silent: true });
+        loadRequests();
         loadOverview();
       }
     }
@@ -2742,6 +2752,114 @@
       footnote: 'Approve keeps the content. Remove unpublishes songs and playlists. Ban user disables the listener responsible. Dismiss closes the report without action.',
     };
 
+    // ------------------------------------------------------------
+    // PAGE: SONG REQUESTS
+    // ------------------------------------------------------------
+    const requestKey = r => (r.title + '|' + (r.artist || '')).toLowerCase();
+    // How many listeners are waiting for this song.
+    function requestCount(r) {
+      const key = requestKey(r);
+      return new Set(songRequests.filter(x => x.status === 'pending' && requestKey(x) === key).map(x => x.listener.id)).size;
+    }
+    function requestIdentity(r) {
+      return identity({ name: r.title, sub: r.artist || 'Artist not given', shape: 'square', size: 34, icon: 'music', tint: '#7C6CF0' });
+    }
+    function requestCountText(r) { const n = requestCount(r); return r.status === 'pending' && n > 1 ? `${n} listeners` : ''; }
+    LIST_VIEWS.requests = {
+      noun: 'requests', source: 'requests', searchPlaceholder: 'Search song, artist, listener…', minWidth: '700px', actionsW: '150px', defaultTab: 'pending',
+      rows: () => songRequests, key: r => r.id,
+      searchText: r => [r.title, r.artist, r.note, r.listener.full_name, r.listener.email].join(' '),
+      tabs: [
+        { id: 'pending', label: 'Pending', test: r => r.status === 'pending' },
+        { id: 'added', label: 'Added', test: r => r.status === 'added' },
+        { id: 'declined', label: 'Declined', test: r => r.status === 'declined' },
+        { id: 'all', label: 'All', test: () => true },
+      ],
+      filters: [
+        { id: 'date', label: 'Requested', all: 'Any date', options: () => DATE_OPTIONS, test: (r, v) => inDateRange(r.created_at, v) },
+      ],
+      sorts: [
+        { id: 'newest', label: 'Newest first', cmp: byDateDesc(r => r.created_at) },
+        { id: 'most', label: 'Most requested', cmp: (a, b) => requestCount(b) - requestCount(a) || requestKey(a).localeCompare(requestKey(b)) },
+        { id: 'oldest', label: 'Oldest first', cmp: (a, b) => new Date(a.created_at) - new Date(b.created_at) },
+      ],
+      stats: () => {
+        const loading = SRC.requests !== 'ready' && !songRequests.length;
+        const c = (status) => songRequests.filter(r => r.status === status).length;
+        return [
+          { label: 'Pending', value: c('pending'), icon: 'inbox', tab: 'pending', loading, meta: 'waiting for an answer' },
+          { label: 'Added', value: c('added'), icon: 'check-circle-2', tab: 'added', loading, meta: 'now in the catalog' },
+          { label: 'Declined', value: c('declined'), icon: 'x-circle', tab: 'declined', loading, meta: 'closed' },
+        ];
+      },
+      columns: [
+        { label: 'Song', cell: requestIdentity },
+        { label: 'Note', w: '210px', cell: r => twoLine(r.note || '—', requestCountText(r)) },
+        { label: 'Requested by', w: '170px', hide: 'xl', cell: r => personLine(r.listener) },
+        { label: 'Date', w: '124px', cls: 'faint', cell: r => dateCell(r.created_at) },
+        { label: 'Status', w: '120px', cell: r => statusBadge(r.status) },
+      ],
+      actions: r => r.status === 'pending' ? [
+        { icon: 'upload', label: 'Upload this song', fn: `uploadRequestedSong(${r.id})` },
+        { icon: 'check', label: 'Mark as added', fn: `setRequestStatus(${r.id}, 'added')` },
+        { icon: 'x', label: 'Decline', fn: `setRequestStatus(${r.id}, 'declined')` },
+      ] : [
+        { icon: 'rotate-ccw', label: 'Reopen', fn: `setRequestStatus(${r.id}, 'pending')` },
+      ],
+      card: r => ({
+        lead: requestIdentity(r), status: statusBadge(r.status), meta: escapeHtml(r.note || requestCountText(r)),
+        details: [['Note', escapeHtml(r.note || '—')], ['Waiting', escapeHtml(requestCountText(r) || '—')], ['Requested by', escapeHtml(r.listener.full_name)], ['Email', escapeHtml(r.listener.email || '—')],
+                  ['Date', escapeHtml(formatDateTime(r.created_at))]],
+      }),
+      csv: { filename: 'nupe-song-requests', columns: [['ID', r => r.id], ['Song', r => r.title], ['Artist', r => r.artist || ''], ['Note', r => r.note || ''],
+        ['Requested by', r => r.listener.full_name], ['Email', r => r.listener.email], ['Status', r => r.status], ['Date', r => r.created_at]] },
+      empty: { icon: 'inbox', title: 'No song requests', body: 'When listeners ask for a song on the web or in the app, it shows up here.' },
+      errorText: 'Couldn’t load song requests.', retry: 'loadRequests()',
+      footnote: 'Upload this song opens the Add song form with the title and artist filled in. Mark the request as added once the song is published.',
+    };
+    let requestsLoading = false;
+    let knownRequestIds = null;
+    async function loadRequests() {
+      if (requestsLoading) return;
+      requestsLoading = true;
+      if (SRC.requests !== 'ready') { SRC.requests = 'loading'; if (currentTab === 'requests') renderListView('requests'); }
+      try {
+        const res = await studioFetch('/api/studio/song-requests');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        songRequests = Array.isArray(data.requests) ? data.requests : [];
+        SRC.requests = 'ready';
+        if (knownRequestIds && settings.notifyRequests) {
+          const fresh = songRequests.filter(r => !knownRequestIds.has(r.id));
+          if (fresh.length) notify(fresh.length === 1 ? `Song request: ${fresh[0].title}${fresh[0].artist ? ' — ' + fresh[0].artist : ''}` : `${fresh.length} new song requests`);
+        }
+        knownRequestIds = new Set(songRequests.map(r => r.id));
+      } catch (_) {
+        if (!songRequests.length) SRC.requests = 'error';
+      }
+      requestsLoading = false;
+      const pending = songRequests.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('navBadgeRequests');
+      badge.textContent = pending; badge.classList.toggle('hidden', !pending);
+      if (currentTab === 'requests') renderListView('requests');
+    }
+    async function setRequestStatus(id, status) {
+      const r = songRequests.find(x => x.id === id);
+      if (!r) return;
+      try {
+        const res = await studioFetch(`/api/studio/song-requests/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+        await jsonOrError(res, 'Couldn’t update the request');
+        showToast({ added: 'Marked as added', declined: 'Request declined', pending: 'Request reopened' }[status]);
+        await loadRequests();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+    function uploadRequestedSong(id) {
+      const r = songRequests.find(x => x.id === id);
+      if (!r) return;
+      openAddTrackModal();
+      document.getElementById('newTrackTitle').value = r.title;
+      document.getElementById('newTrackArtist').value = r.artist || '';
+    }
 
     // ------------------------------------------------------------
     // NAVIGATION
@@ -2754,6 +2872,7 @@
       genres:     { title: 'Genres',     group: 'Studio',   subtitle: 'How the catalog is organised for browsing.' },
       playlists:  { title: 'Playlists',  group: 'Studio',   subtitle: 'Curated playlists for the Nupe Songs app.' },
       listeners:  { title: 'Listeners',  group: 'Audience', subtitle: 'People with a Nupe Songs app account, and who’s online right now.' },
+      requests:   { title: 'Song requests', group: 'Audience', subtitle: 'Songs listeners have asked for on the web and in the app.' },
       moderation: { title: 'Moderation', group: 'Audience', subtitle: 'Content reported by listeners, waiting for a decision.' },
       charts:     { title: 'Charts',     group: 'Insights', subtitle: 'What people are listening to.' },
       settings:   { title: 'Settings',   group: 'System',   subtitle: 'Studio preferences, your profile and permissions.' },
@@ -2771,6 +2890,7 @@
         case 'genres': return exp('genres') + `<button class="btn btn-primary" onclick="openGenreModal()"><i data-lucide="plus"></i>Add genre</button>`;
         case 'playlists': return exp('playlists') + `<button class="btn btn-primary" onclick="openPlaylistModal()"><i data-lucide="list-plus"></i>Create playlist</button>`;
         case 'listeners': return exp('listeners');
+        case 'requests': return exp('requests');
         case 'moderation': return exp('moderation');
         default: return '';
       }
@@ -2804,6 +2924,7 @@
       renderPage(tab);
       if (tab === 'listeners') loadUsers({ silent: true });
       if (tab === 'moderation') loadReports({ silent: true });
+      if (tab === 'requests') loadRequests();
       if (tab === 'charts') loadCharts();
       if (tab === 'dashboard' && SRC.overview === 'ready') loadOverview();
       lucide.createIcons();
@@ -2984,11 +3105,13 @@
 
       // Needs attention
       const pending = overview ? overview.pending_reports : reports.filter(r => r.status === 'pending').length;
+      const wanted = songRequests.filter(r => r.status === 'pending').length;
       const drafts = songs.filter(s => songStatus(s) === 'draft').length;
       const orphans = genreRows().filter(g => g.orphan).length;
       const emptyAlbums = albums.filter(a => albumStatus(a) === 'empty').length;
       const items = [
         pending ? ['flag', `${pending} report${pending === 1 ? '' : 's'} to review`, "switchTab('moderation')", 'var(--warn)'] : null,
+        wanted ? ['inbox', `${wanted} song request${wanted === 1 ? '' : 's'} waiting`, "switchTab('requests')", 'var(--accent)'] : null,
         drafts ? ['eye-off', `${drafts} draft song${drafts === 1 ? '' : 's'} not published`, "lvState('songs').tab='draft'; switchTab('songs')", 'var(--faint)'] : null,
         orphans ? ['tags', `${orphans} genre${orphans === 1 ? '' : 's'} used by songs but not in the list`, "lvState('genres').tab='orphan'; switchTab('genres')", 'var(--warn)'] : null,
         emptyAlbums ? ['disc-3', `${emptyAlbums} album${emptyAlbums === 1 ? '' : 's'} without songs`, "lvState('albums').tab='empty'; switchTab('albums')", 'var(--faint)'] : null,
@@ -3129,6 +3252,7 @@
         if (dashboardVisible && document.visibilityState === 'visible') {
           loadUsers({ silent: true });
           loadReports({ silent: true });
+          loadRequests();
           if (currentTab === 'dashboard') loadOverview();
         } else scheduleUsersPoll();
       }, secs * 1000);
@@ -3361,6 +3485,7 @@
         theme: document.getElementById('setTheme').value,
         notifyNewListener: document.getElementById('setNotifyListener').checked,
         notifyReports: document.getElementById('setNotifyReports').checked,
+        notifyRequests: document.getElementById('setNotifyRequests').checked,
         desktopNotifications: document.getElementById('setDesktopNotify').checked,
         refreshSeconds: Number(document.getElementById('setRefresh').value),
       };
@@ -3380,6 +3505,7 @@
         ['View dashboard and charts', true, false],
         ['Stream and download published songs', true, true],
         ['Report content', false, true],
+        ['Request songs', false, true],
       ].map(([p, a, l]) => `<tr><td>${escapeHtml(p)}</td><td class="c">${can(a)}</td><td class="c">${can(l)}</td></tr>`).join('');
       document.querySelectorAll('.set-nav [data-set]').forEach(b => b.classList.toggle('active', b.dataset.set === settingsSection));
       const hint = document.getElementById('setDesktopHint');
@@ -3395,6 +3521,7 @@
       document.getElementById('setTheme').value = s.theme;
       document.getElementById('setNotifyListener').checked = !!s.notifyNewListener;
       document.getElementById('setNotifyReports').checked = !!s.notifyReports;
+      document.getElementById('setNotifyRequests').checked = !!s.notifyRequests;
       document.getElementById('setDesktopNotify').checked = !!s.desktopNotifications;
       document.getElementById('setRefresh').value = String(s.refreshSeconds);
       settingsChanged();
