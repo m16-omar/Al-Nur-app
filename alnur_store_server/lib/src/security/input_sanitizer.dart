@@ -9,13 +9,19 @@ import 'dart:convert';
 class InputSanitizer {
   InputSanitizer._();
 
-  static final RegExp _control = RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]');
+  static final RegExp _control = RegExp(
+    r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]',
+  );
   static final RegExp _markup = RegExp(r'[<>`]');
   static final RegExp _email = RegExp(r'^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$');
 
   /// Trims, removes control characters and HTML markup characters, and
   /// clips to [maxLength]. Newlines are kept only when [multiline] is true.
-  static String text(String? value, {int maxLength = 200, bool multiline = false}) {
+  static String text(
+    String? value, {
+    int maxLength = 200,
+    bool multiline = false,
+  }) {
     var v = (value ?? '').replaceAll(_control, '').replaceAll(_markup, '');
     v = v.replaceAll('"', "'");
     if (!multiline) v = v.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
@@ -24,7 +30,11 @@ class InputSanitizer {
   }
 
   /// Like [text] but returns null for empty input.
-  static String? optionalText(String? value, {int maxLength = 200, bool multiline = false}) {
+  static String? optionalText(
+    String? value, {
+    int maxLength = 200,
+    bool multiline = false,
+  }) {
     if (value == null) return null;
     final v = text(value, maxLength: maxLength, multiline: multiline);
     return v.isEmpty ? null : v;

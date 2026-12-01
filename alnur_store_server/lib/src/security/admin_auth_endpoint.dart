@@ -39,20 +39,34 @@ class AdminAuthEndpoint extends Endpoint {
       });
     }
 
-    final result = AlnurAdminAuth.login(cleanEmail, password, remember: remember ?? false);
+    final result = AlnurAdminAuth.login(
+      cleanEmail,
+      password,
+      remember: remember ?? false,
+    );
     if (result == null) {
       // Count only failures.
       RateLimiter.hit(ipKey, max: 1 << 30, window: window);
       RateLimiter.hit(emailKey, max: 1 << 30, window: window);
-      session.log('Failed Al-Nur admin sign-in from $ip', level: LogLevel.warning);
-      return jsonEncode({'ok': false, 'error': 'Invalid admin email or password.'});
+      session.log(
+        'Failed Al-Nur admin sign-in from $ip',
+        level: LogLevel.warning,
+      );
+      return jsonEncode({
+        'ok': false,
+        'error': 'Invalid admin email or password.',
+      });
     }
     RateLimiter.reset(emailKey);
     return jsonEncode({
       'ok': true,
       'token': result.token,
       'expires_at': result.expiresAt.toIso8601String(),
-      'user': {'email': result.email, 'name': result.name, 'role': 'Super Administrator'},
+      'user': {
+        'email': result.email,
+        'name': result.name,
+        'role': 'Super Administrator',
+      },
     });
   }
 

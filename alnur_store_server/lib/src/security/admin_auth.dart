@@ -70,7 +70,8 @@ class AlnurAdminAuth {
   static bool isConfigured() => credentials() != null;
 
   static List<int> _signingKey(String password) {
-    var secret = _password('alnurAdminTokenSecret') ?? _password('serviceSecret');
+    var secret =
+        _password('alnurAdminTokenSecret') ?? _password('serviceSecret');
     List<int> base;
     if (secret != null) {
       base = utf8.encode(secret);
@@ -79,7 +80,11 @@ class AlnurAdminAuth {
       base = _fallbackSecret!;
     }
     final pwFingerprint = sha256.convert(utf8.encode(password)).bytes;
-    return sha256.convert([...utf8.encode('alnur-admin-v1:'), ...base, ...pwFingerprint]).bytes;
+    return sha256.convert([
+      ...utf8.encode('alnur-admin-v1:'),
+      ...base,
+      ...pwFingerprint,
+    ]).bytes;
   }
 
   static bool secureEquals(String a, String b) {
@@ -92,7 +97,8 @@ class AlnurAdminAuth {
     return diff == 0;
   }
 
-  static String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+  static String _b64(List<int> bytes) =>
+      base64Url.encode(bytes).replaceAll('=', '');
   static List<int> _unb64(String v) =>
       base64Url.decode(v.padRight((v.length + 3) ~/ 4 * 4, '='));
 
@@ -108,13 +114,24 @@ class AlnurAdminAuth {
     final passwordOk = secureEquals(password, creds.password);
     if (!emailOk || !passwordOk) return null;
 
-    final expiresAt = DateTime.now().toUtc().add(remember ? rememberTtl : sessionTtl);
-    final payload = _b64(utf8.encode(jsonEncode({
-      'sub': creds.email,
-      'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
-      'jti': _b64(List<int>.generate(12, (_) => _random.nextInt(256))),
-    })));
-    final sig = _b64(Hmac(sha256, _signingKey(creds.password)).convert(utf8.encode(payload)).bytes);
+    final expiresAt = DateTime.now().toUtc().add(
+      remember ? rememberTtl : sessionTtl,
+    );
+    final payload = _b64(
+      utf8.encode(
+        jsonEncode({
+          'sub': creds.email,
+          'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
+          'jti': _b64(List<int>.generate(12, (_) => _random.nextInt(256))),
+        }),
+      ),
+    );
+    final sig = _b64(
+      Hmac(
+        sha256,
+        _signingKey(creds.password),
+      ).convert(utf8.encode(payload)).bytes,
+    );
     return (
       token: '$_tokenPrefix.$payload.$sig',
       expiresAt: expiresAt,
@@ -123,26 +140,36 @@ class AlnurAdminAuth {
     );
   }
 
-  static bool looksLikeAdminToken(String token) => token.startsWith('$_tokenPrefix.');
+  static bool looksLikeAdminToken(String token) =>
+      token.startsWith('$_tokenPrefix.');
 
   /// Verifies [token]. Returns its claims, or null when invalid/expired/revoked.
-  static ({String email, String jti, DateTime expiresAt})? verify(String token) {
+  static ({String email, String jti, DateTime expiresAt})? verify(
+    String token,
+  ) {
     final creds = credentials();
     if (creds == null) return null;
     final parts = token.split('.');
     if (parts.length != 3 || parts[0] != _tokenPrefix) return null;
     try {
-      final expected = Hmac(sha256, _signingKey(creds.password)).convert(utf8.encode(parts[1])).bytes;
+      final expected = Hmac(
+        sha256,
+        _signingKey(creds.password),
+      ).convert(utf8.encode(parts[1])).bytes;
       final given = _unb64(parts[2]);
       var diff = expected.length ^ given.length;
       for (var i = 0; i < expected.length; i++) {
         diff |= expected[i] ^ (i < given.length ? given[i] : 0);
       }
       if (diff != 0) return null;
-      final data = jsonDecode(utf8.decode(_unb64(parts[1]))) as Map<String, dynamic>;
+      final data =
+          jsonDecode(utf8.decode(_unb64(parts[1]))) as Map<String, dynamic>;
       final email = data['sub'] as String;
       if (email != creds.email) return null;
-      final exp = DateTime.fromMillisecondsSinceEpoch((data['exp'] as int) * 1000, isUtc: true);
+      final exp = DateTime.fromMillisecondsSinceEpoch(
+        (data['exp'] as int) * 1000,
+        isUtc: true,
+      );
       if (!exp.isAfter(DateTime.now().toUtc())) return null;
       final jti = data['jti'] as String;
       _purgeRevoked();
@@ -158,7 +185,9 @@ class AlnurAdminAuth {
   static AuthenticationInfo? authenticate(String token) {
     final claims = verify(token);
     if (claims == null) return null;
-    return AuthenticationInfo('alnur-admin:${claims.email}', {scope}, authId: claims.jti);
+    return AuthenticationInfo('alnur-admin:${claims.email}', {
+      scope,
+    }, authId: claims.jti);
   }
 
   /// Revokes [token] (logout).

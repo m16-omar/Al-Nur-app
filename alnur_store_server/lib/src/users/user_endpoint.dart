@@ -51,8 +51,15 @@ class UserEndpoint extends Endpoint {
       fullName: InputSanitizer.text(info.fullName, maxLength: 120),
       phoneNumber: InputSanitizer.phone(info.phoneNumber),
       avatarUrl: InputSanitizer.imageUrl(info.avatarUrl),
-      bio: InputSanitizer.optionalText(info.bio, maxLength: 500, multiline: true),
-      preferredCurrency: InputSanitizer.optionalText(info.preferredCurrency, maxLength: 8),
+      bio: InputSanitizer.optionalText(
+        info.bio,
+        maxLength: 500,
+        multiline: true,
+      ),
+      preferredCurrency: InputSanitizer.optionalText(
+        info.preferredCurrency,
+        maxLength: 8,
+      ),
     );
     final existing = await UserAccountInfo.db.findFirstRow(
       session,
@@ -114,7 +121,8 @@ class UserEndpoint extends Endpoint {
     // (stops one customer overwriting another customer's address by id).
     if (address.id != null) {
       final existing = await UserAddress.db.findById(session, address.id!);
-      if (existing == null || existing.userEmail.trim().toLowerCase() != cleanEmail) {
+      if (existing == null ||
+          existing.userEmail.trim().toLowerCase() != cleanEmail) {
         throw NotAuthorizedException(
           reason: AuthenticationFailureReason.insufficientAccess,
           message: 'Address not found.',
@@ -148,10 +156,18 @@ class UserEndpoint extends Endpoint {
       streetAddress: InputSanitizer.text(address.streetAddress, maxLength: 300),
       city: InputSanitizer.text(address.city, maxLength: 80),
       state: InputSanitizer.text(address.state, maxLength: 80),
-      country: InputSanitizer.optionalText(address.country, maxLength: 80) ?? 'Nigeria',
-      postalCode: InputSanitizer.optionalText(address.postalCode, maxLength: 20),
+      country:
+          InputSanitizer.optionalText(address.country, maxLength: 80) ??
+          'Nigeria',
+      postalCode: InputSanitizer.optionalText(
+        address.postalCode,
+        maxLength: 20,
+      ),
       additionalInstructions: InputSanitizer.optionalText(
-          address.additionalInstructions, maxLength: 500, multiline: true),
+        address.additionalInstructions,
+        maxLength: 500,
+        multiline: true,
+      ),
     );
 
     if (sanitizedAddress.id != null) {
@@ -217,8 +233,11 @@ class UserEndpoint extends Endpoint {
     // Only the signed-in owner, and at most 3 per hour, so this can't be used
     // to spam arbitrary inboxes.
     if (!await CustomerAuth.canAccess(session, cleanEmail)) return false;
-    if (!RateLimiter.hit('welcome-email|$cleanEmail',
-        max: 3, window: const Duration(hours: 1))) {
+    if (!RateLimiter.hit(
+      'welcome-email|$cleanEmail',
+      max: 3,
+      window: const Duration(hours: 1),
+    )) {
       return false;
     }
     return await EmailService.sendWelcomeEmail(
@@ -235,16 +254,19 @@ class UserEndpoint extends Endpoint {
     required String fullName,
     String? phoneNumber,
   }) async {
-    RateLimiter.enforce(session, 'user.registerCustomer',
-        max: 10, window: const Duration(hours: 1));
+    RateLimiter.enforce(
+      session,
+      'user.registerCustomer',
+      max: 10,
+      window: const Duration(hours: 1),
+    );
     final cleanEmail = InputSanitizer.email(email);
     if (cleanEmail.isEmpty) throw ArgumentError('A valid email is required.');
     final safeName = InputSanitizer.text(fullName, maxLength: 120);
-    final cleanName = safeName.isNotEmpty
-        ? safeName
-        : cleanEmail.split('@')[0];
-    final cleanPhone =
-        phoneNumber == null ? null : InputSanitizer.phone(phoneNumber);
+    final cleanName = safeName.isNotEmpty ? safeName : cleanEmail.split('@')[0];
+    final cleanPhone = phoneNumber == null
+        ? null
+        : InputSanitizer.phone(phoneNumber);
 
     var profile = await UserAccountInfo.db.findFirstRow(
       session,
@@ -363,7 +385,9 @@ class UserEndpoint extends Endpoint {
         final orderDate = latestOrder.createdAt;
         final diff = DateTime.now().difference(orderDate);
         if (diff.inDays < 1) {
-          lastOrderDateStr = diff.inHours <= 1 ? '1 hour ago' : '${diff.inHours} hours ago';
+          lastOrderDateStr = diff.inHours <= 1
+              ? '1 hour ago'
+              : '${diff.inHours} hours ago';
         } else if (diff.inDays == 1) {
           lastOrderDateStr = 'Yesterday';
         } else if (diff.inDays < 7) {
@@ -383,9 +407,11 @@ class UserEndpoint extends Endpoint {
       String name = 'Valued Customer';
       if (account != null && account.fullName.trim().isNotEmpty) {
         name = account.fullName.trim();
-      } else if (userOrders.isNotEmpty && userOrders.first.customerName.trim().isNotEmpty) {
+      } else if (userOrders.isNotEmpty &&
+          userOrders.first.customerName.trim().isNotEmpty) {
         name = userOrders.first.customerName.trim();
-      } else if (userAddress != null && userAddress.recipientName.trim().isNotEmpty) {
+      } else if (userAddress != null &&
+          userAddress.recipientName.trim().isNotEmpty) {
         name = userAddress.recipientName.trim();
       } else if (email.contains('@')) {
         name = email.split('@')[0];
@@ -393,11 +419,14 @@ class UserEndpoint extends Endpoint {
 
       // Determine phone
       String phone = '';
-      if (account?.phoneNumber != null && account!.phoneNumber!.trim().isNotEmpty) {
+      if (account?.phoneNumber != null &&
+          account!.phoneNumber!.trim().isNotEmpty) {
         phone = account.phoneNumber!.trim();
-      } else if (userAddress != null && userAddress.phoneNumber.trim().isNotEmpty) {
+      } else if (userAddress != null &&
+          userAddress.phoneNumber.trim().isNotEmpty) {
         phone = userAddress.phoneNumber.trim();
-      } else if (userOrders.isNotEmpty && userOrders.first.customerPhone.trim().isNotEmpty) {
+      } else if (userOrders.isNotEmpty &&
+          userOrders.first.customerPhone.trim().isNotEmpty) {
         phone = userOrders.first.customerPhone.trim();
       }
 
@@ -405,7 +434,8 @@ class UserEndpoint extends Endpoint {
       String location = 'Nigeria';
       if (userAddress != null) {
         location = '${userAddress.city}, ${userAddress.state}';
-      } else if (userOrders.isNotEmpty && userOrders.first.shippingAddress.trim().isNotEmpty) {
+      } else if (userOrders.isNotEmpty &&
+          userOrders.first.shippingAddress.trim().isNotEmpty) {
         location = userOrders.first.shippingAddress.trim();
       }
 

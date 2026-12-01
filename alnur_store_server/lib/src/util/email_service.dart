@@ -15,6 +15,7 @@ class EmailService {
   static const String senderName = 'Al-Nur Modest Haute Couture';
 
   static const String relayUrl = 'https://al-nur-tau.vercel.app/api/send-email';
+
   /// Shared secret for the HTTPS email relay, from the `emailRelaySecret`
   /// password (never hard-coded). The relay is skipped when it is not set.
   static String? _relaySecret(Session session) {
@@ -31,16 +32,20 @@ class EmailService {
   }) async {
     final relaySecret = _relaySecret(session);
     if (relaySecret == null) {
-      session.log('[EmailService] emailRelaySecret not set; HTTPS relay skipped.',
-          level: LogLevel.warning);
+      session.log(
+        '[EmailService] emailRelaySecret not set; HTTPS relay skipped.',
+        level: LogLevel.warning,
+      );
       return false;
     }
     HttpClient? httpClient;
     try {
       httpClient = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-      final request = await httpClient.postUrl(Uri.parse(relayUrl)).timeout(
-        const Duration(seconds: 8),
-      );
+      final request = await httpClient
+          .postUrl(Uri.parse(relayUrl))
+          .timeout(
+            const Duration(seconds: 8),
+          );
       request.headers.contentType = ContentType.json;
 
       final payload = jsonEncode({
@@ -227,21 +232,26 @@ class EmailService {
       subjectPrefix = '🎉';
       description =
           'Alhamdulillah! Your haute couture parcel has been successfully delivered and signed for. May Allah shower barakah and modesty upon your home.';
-    } else if (status.contains('out_for_delivery') || status.contains('transit')) {
+    } else if (status.contains('out_for_delivery') ||
+        status.contains('transit')) {
       currentStep = 4;
       stageNumber = '4';
       stageTitle = 'Out for Delivery';
       subjectPrefix = '🚚';
       description =
           'Our dispatch courier rider is actively en route heading towards your delivery address. Please ensure your contact phone is available for handover.';
-    } else if (status.contains('ship') || status.contains('dispatch') || status.contains('courier')) {
+    } else if (status.contains('ship') ||
+        status.contains('dispatch') ||
+        status.contains('courier')) {
       currentStep = 3;
       stageNumber = '3';
       stageTitle = 'Shipped & Handed to Courier';
       subjectPrefix = '📦';
       description =
           'Your modest garments have been inspected, sealed in our signature gold-foil heirloom box, and handed over to our trusted courier partner.';
-    } else if (status.contains('process') || status.contains('tailor') || status.contains('craft')) {
+    } else if (status.contains('process') ||
+        status.contains('tailor') ||
+        status.contains('craft')) {
       currentStep = 2;
       stageNumber = '2';
       stageTitle = 'Processing & Handcrafted Tailoring';
@@ -251,7 +261,9 @@ class EmailService {
     }
 
     final subject = '$subjectPrefix Al-Nur Order #$orderRef: $stageTitle';
-    final recipient = customerName.trim().isNotEmpty ? customerName.trim() : 'Valued Patron';
+    final recipient = customerName.trim().isNotEmpty
+        ? customerName.trim()
+        : 'Valued Patron';
 
     // Build the visual 5-step progress stepper
     final steps = [
@@ -263,7 +275,9 @@ class EmailService {
     ];
 
     final stepperHtml = StringBuffer();
-    stepperHtml.write('<table style="width:100%;border-collapse:collapse;margin:24px 0 16px;"><tr>');
+    stepperHtml.write(
+      '<table style="width:100%;border-collapse:collapse;margin:24px 0 16px;"><tr>',
+    );
     for (int i = 0; i < steps.length; i++) {
       final stepIndex = i + 1;
       final step = steps[i];
@@ -292,7 +306,9 @@ class EmailService {
         circleContent = step['num']!;
       }
 
-      final labelColor = isCurrent ? '#C87A1E' : (isCompleted ? '#0B291E' : '#9CA3AF');
+      final labelColor = isCurrent
+          ? '#C87A1E'
+          : (isCompleted ? '#0B291E' : '#9CA3AF');
       final fontWeight = (isCurrent || isCompleted) ? 'bold' : 'normal';
 
       stepperHtml.write('''
@@ -308,7 +324,8 @@ class EmailService {
     }
     stepperHtml.write('</tr></table>');
 
-    final messageHtml = '''
+    final messageHtml =
+        '''
       <div style="background:#FAF7F2;border:1px solid #E5A83B;border-radius:14px;padding:18px 20px;margin-bottom:20px;">
         <span style="font-size:11px;font-weight:700;color:#C87A1E;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;">Current Order Stage</span>
         <div style="font-size:18px;font-weight:800;color:#2E110A;margin-bottom:8px;">

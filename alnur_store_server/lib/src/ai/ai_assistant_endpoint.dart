@@ -17,8 +17,12 @@ class AiAssistantEndpoint extends Endpoint {
     String? preferredCategory,
   }) async {
     // Each query can call the paid Gemini API: 20 per 10 minutes per IP.
-    RateLimiter.enforce(session, 'aiAssistant.query',
-        max: 20, window: const Duration(minutes: 10));
+    RateLimiter.enforce(
+      session,
+      'aiAssistant.query',
+      max: 20,
+      window: const Duration(minutes: 10),
+    );
     if (userQuery.length > 1000) userQuery = userQuery.substring(0, 1000);
     final queryLower = userQuery.toLowerCase().trim();
 
@@ -51,7 +55,8 @@ class AiAssistantEndpoint extends Endpoint {
     );
 
     // 5. Try calling Gemini if an API key is configured
-    final geminiApiKey = session.passwords['geminiApiKey'] ??
+    final geminiApiKey =
+        session.passwords['geminiApiKey'] ??
         Platform.environment['GEMINI_API_KEY'];
 
     String? aiReply;
@@ -140,14 +145,20 @@ class AiAssistantEndpoint extends Endpoint {
 
   double? _extractBudget(String query) {
     // Matches patterns like: 50k, 50,000, ₦40000, under 30000
-    final kRegex = RegExp(r'(?:under|budget|max|around|₦|ngn)?\s*(\d+(?:\.\d+)?)\s*k\b', caseSensitive: false);
+    final kRegex = RegExp(
+      r'(?:under|budget|max|around|₦|ngn)?\s*(\d+(?:\.\d+)?)\s*k\b',
+      caseSensitive: false,
+    );
     final kMatch = kRegex.firstMatch(query);
     if (kMatch != null) {
       final val = double.tryParse(kMatch.group(1)!);
       if (val != null) return val * 1000;
     }
 
-    final numRegex = RegExp(r'(?:under|budget|max|around|₦|ngn)\s*(\d{4,6})\b', caseSensitive: false);
+    final numRegex = RegExp(
+      r'(?:under|budget|max|around|₦|ngn)\s*(\d{4,6})\b',
+      caseSensitive: false,
+    );
     final numMatch = numRegex.firstMatch(query);
     if (numMatch != null) {
       return double.tryParse(numMatch.group(1)!);
@@ -170,14 +181,17 @@ class AiAssistantEndpoint extends Endpoint {
       caseSensitive: false,
     ).hasMatch(query);
 
-    final isWedding = occasion.contains('Wedding') || occasion.contains('Nikah');
+    final isWedding =
+        occasion.contains('Wedding') || occasion.contains('Nikah');
     final isJumuah = occasion.contains('Jumuah');
 
     final List<StoreProduct> selected = [];
 
     // Helper to find by category and keywords
     StoreProduct? findProduct(String catId, {List<String>? keywords}) {
-      final candidates = allProducts.where((p) => p.categoryId == catId).toList();
+      final candidates = allProducts
+          .where((p) => p.categoryId == catId)
+          .toList();
       if (candidates.isEmpty) return null;
       if (keywords != null && keywords.isNotEmpty) {
         for (final p in candidates) {
@@ -194,54 +208,86 @@ class AiAssistantEndpoint extends Endpoint {
       final watch = findProduct('wristwatches', keywords: ['naviforce', 'men']);
       if (watch != null) selected.add(watch);
 
-      final ring = findProduct('rings', keywords: ['onyx', 'signet']) ??
+      final ring =
+          findProduct('rings', keywords: ['onyx', 'signet']) ??
           findProduct('wedding-rings', keywords: ['dubai', 'couple']);
       if (ring != null) selected.add(ring);
 
       final scent = findProduct('perfumes', keywords: ['cambodian', 'oud']);
       if (scent != null) selected.add(scent);
     } else if (isWedding) {
-      final weddingBand = findProduct('wedding-rings', keywords: ['eternal', 'couple', 'halo', 'dubai']);
+      final weddingBand = findProduct(
+        'wedding-rings',
+        keywords: ['eternal', 'couple', 'halo', 'dubai'],
+      );
       if (weddingBand != null) selected.add(weddingBand);
 
-      final jewelry = findProduct('jewelries', keywords: ['bridal', 'choker', 'gold', 'zainab']);
+      final jewelry = findProduct(
+        'jewelries',
+        keywords: ['bridal', 'choker', 'gold', 'zainab'],
+      );
       if (jewelry != null) selected.add(jewelry);
 
-      final watch = findProduct('wristwatches', keywords: ['emerald', 'rose', 'dual']);
+      final watch = findProduct(
+        'wristwatches',
+        keywords: ['emerald', 'rose', 'dual'],
+      );
       if (watch != null) selected.add(watch);
 
-      final scent = findProduct('perfumes', keywords: ['khamrah', 'oud', 'royal']);
+      final scent = findProduct(
+        'perfumes',
+        keywords: ['khamrah', 'oud', 'royal'],
+      );
       if (scent != null) selected.add(scent);
     } else if (isJumuah) {
-      final scent = findProduct('perfumes', keywords: ['tahara', 'oud', 'amber']);
+      final scent = findProduct(
+        'perfumes',
+        keywords: ['tahara', 'oud', 'amber'],
+      );
       if (scent != null) selected.add(scent);
 
-      final ring = findProduct('rings', keywords: ['barakah', 'signet', 'emerald']);
+      final ring = findProduct(
+        'rings',
+        keywords: ['barakah', 'signet', 'emerald'],
+      );
       if (ring != null) selected.add(ring);
 
-      final watch = findProduct('wristwatches', keywords: ['roman', 'naviforce']);
+      final watch = findProduct(
+        'wristwatches',
+        keywords: ['roman', 'naviforce'],
+      );
       if (watch != null) selected.add(watch);
     } else {
       // General or specific keyword match
       if (query.contains('watch') || query.contains('timepiece')) {
         final watch = findProduct('wristwatches');
         if (watch != null) selected.add(watch);
-      } else if (query.contains('wedding') || query.contains('couple') || query.contains('proposal')) {
+      } else if (query.contains('wedding') ||
+          query.contains('couple') ||
+          query.contains('proposal')) {
         final band = findProduct('wedding-rings');
         if (band != null) selected.add(band);
       } else if (query.contains('ring')) {
         final ring = findProduct('rings') ?? findProduct('wedding-rings');
         if (ring != null) selected.add(ring);
-      } else if (query.contains('perfume') || query.contains('oud') || query.contains('scent')) {
+      } else if (query.contains('perfume') ||
+          query.contains('oud') ||
+          query.contains('scent')) {
         final perfume = findProduct('perfumes');
         if (perfume != null) selected.add(perfume);
-      } else if (query.contains('necklace') || query.contains('choker') || query.contains('chain')) {
+      } else if (query.contains('necklace') ||
+          query.contains('choker') ||
+          query.contains('chain')) {
         final necklace = findProduct('necklaces') ?? findProduct('jewelries');
         if (necklace != null) selected.add(necklace);
-      } else if (query.contains('bangle') || query.contains('bracelet') || query.contains('cuff')) {
+      } else if (query.contains('bangle') ||
+          query.contains('bracelet') ||
+          query.contains('cuff')) {
         final bangle = findProduct('bangles') ?? findProduct('jewelries');
         if (bangle != null) selected.add(bangle);
-      } else if (query.contains('jewelry') || query.contains('jewel') || query.contains('set')) {
+      } else if (query.contains('jewelry') ||
+          query.contains('jewel') ||
+          query.contains('set')) {
         final jewelry = findProduct('jewelries');
         if (jewelry != null) selected.add(jewelry);
       } else {
@@ -356,16 +402,20 @@ class AiAssistantEndpoint extends Endpoint {
     required double? budget,
     required List<StoreProduct> products,
   }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
     final url = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey',
     );
 
     final catalogContext = products
-        .map((p) => '${p.name} (₦${p.price.toStringAsFixed(0)}): ${p.description}')
+        .map(
+          (p) => '${p.name} (₦${p.price.toStringAsFixed(0)}): ${p.description}',
+        )
         .join('\n');
 
-    final promptText = '''
+    final promptText =
+        '''
 You are the Al-Nur Luxury Jewelry, Timepiece & Royal Fragrance AI Stylist in Nigeria.
 A customer is asking for luxury styling or gift advice: "$query".
 Detected Occasion: $occasion
@@ -386,14 +436,14 @@ Guidelines:
       'contents': [
         {
           'parts': [
-            {'text': promptText}
-          ]
-        }
+            {'text': promptText},
+          ],
+        },
       ],
       'generationConfig': {
         'temperature': 0.7,
         'maxOutputTokens': 500,
-      }
+      },
     });
 
     final request = await client.postUrl(url);
