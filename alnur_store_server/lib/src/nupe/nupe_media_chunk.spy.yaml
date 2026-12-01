@@ -1,0 +1,12 @@
+### One piece of an uploaded file. All pieces are chunkSize long but the last.
+class: NupeMediaChunk
+table: nupe_media_chunk
+serverOnly: true
+fields:
+  fileId: int, relation(parent=nupe_media_file, onDelete=Cascade)
+  chunkIndex: int
+  data: ByteData
+indexes:
+  nupe_media_chunk_file_chunk_idx:
+    fields: fileId, chunkIndex
+    unique: true

@@ -316,7 +316,6 @@
     .ds .art-meta .err { color: var(--danger); }
     .ds .art-meta .ok { color: var(--ok); }
     .ds .detected { font-weight: 400; color: var(--accent); }
-    .ds .detected button { color: var(--accent); text-decoration: underline; margin-left: 4px; background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; }
     .ds .link-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ds .link-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
     .ds .link-chip svg { width: 12px; height: 12px; }
@@ -1091,8 +1090,8 @@
               </div>
               <div>
                 <label class="label" for="newTrackDuration">Duration (sec)</label>
-                <input type="number" id="newTrackDuration" min="1" placeholder="240" class="field num">
-                <p id="trkDetected" class="hint detected" hidden></p>
+                <input type="number" id="newTrackDuration" min="1" step="1" placeholder="From the audio" class="field num" readonly aria-describedby="trkDetected">
+                <p id="trkDetected" class="hint detected" role="status">Read from the audio</p>
               </div>
               <div>
                 <label class="label" for="newTrackStatus">Status</label>
@@ -3533,7 +3532,7 @@
         artist_name: document.getElementById('newTrackArtist').value,
         album_name: document.getElementById('newTrackAlbum').value,
         genre_name: document.getElementById('newTrackGenre').value,
-        duration_ms: (parseInt(document.getElementById('newTrackDuration').value) || 240) * 1000,
+        duration_ms: parseInt(document.getElementById('newTrackDuration').value, 10) * 1000,
         audio_file: document.getElementById('newTrackAudioUrl').value,
         artwork: document.getElementById('newTrackArtworkUrl').value,
         lyrics: document.getElementById('newTrackLyrics').value,
@@ -3861,6 +3860,8 @@
     const TRK_LOAD_TIMEOUT_MS = 20000;
     const trk = {
       audioUrl: '', audioState: 'empty', detected: null,
+      known: new Map(),   // audio URL -> seconds (saved song, or a file just uploaded)
+      lenState: 'empty', lenTimer: null,
       artUrl: '', artState: 'empty', artToken: 0,
       audioTimer: null, artTimer: null,
     };
@@ -3899,7 +3900,7 @@
       const a = trkAudioEl();
       trk.audioUrl = url;
       trk.detected = null;
-      trkShowDetected();
+      trkSetLength(url && trkIsHttpUrl(url) ? 'reading' : 'empty', trk.known.get(url));
       a.pause();
       trkEl('trkSeek').value = 0;
       trkEl('trkCur').textContent = '0:00';
@@ -3954,25 +3955,73 @@
     }
     function trkSetSpeed(v) { trkAudioEl().playbackRate = Number(v) || 1; }
 
-    function trkShowDetected() {
-      const el = trkEl('trkDetected');
+    // ---------- Duration: always read from the audio ----------
+    // The field is read-only. It only unlocks when a file plays but its
+    // length can't be read ('manual').
+    const TRK_LENGTH_TIMEOUT_MS = 8000;
+    function trkSetLength(state, sec) {
+      clearTimeout(trk.lenTimer);
+      trk.lenState = state;
       const input = trkEl('newTrackDuration');
-      if (trk.detected == null) { el.hidden = true; el.innerHTML = ''; return; }
-      const current = parseInt(input.value, 10);
-      if (!input.value.trim()) {
-        input.value = trk.detected;              // empty -> auto-fill
-        el.hidden = false;
-        el.textContent = `Auto-filled from audio`;
-        return;
-      }
-      el.hidden = false;
-      if (current === trk.detected) { el.textContent = `Detected: ${trk.detected}s ✓`; return; }
-      el.innerHTML = `Detected: ${trk.detected}s<button type="button" onclick="trkUseDetected()">Use</button>`;
+      input.value = sec > 0 ? sec : '';
+      input.readOnly = state !== 'manual';
+      input.required = state === 'manual';
+      trkEl('trkDetected').textContent =
+        state === 'ready' ? `${trkFmt(sec)} · read from the audio`
+        : state === 'reading' ? 'Reading from the audio…'
+        : state === 'manual' ? 'Couldn’t read the length — type it in seconds'
+        : 'Read from the audio';
     }
-    function trkUseDetected() {
-      if (trk.detected == null) return;
-      trkEl('newTrackDuration').value = trk.detected;
-      trkShowDetected();
+    function trkGotLength(sec) {
+      trk.detected = Math.max(1, Math.round(sec));
+      trk.known.set(trk.audioUrl, trk.detected);
+      trkSetLength('ready', trk.detected);
+    }
+    // Some files carry no length in their header, so the browser reports
+    // Infinity until it has looked at the end: seek there to find out.
+    function trkFindLength() {
+      const a = trkAudioEl();
+      const url = trk.audioUrl;
+      trk.lenTimer = setTimeout(() => {
+        if (url !== trk.audioUrl || trk.detected != null) return;
+        a.currentTime = 0;
+        trkSetLength('manual', trk.known.get(url));
+      }, TRK_LENGTH_TIMEOUT_MS);
+      try { a.currentTime = 1e7; } catch (_) {}
+    }
+    // Length of a file on this device, so it shows before the upload finishes.
+    function trkFileLength(file) {
+      return new Promise(resolve => {
+        const probe = new Audio();
+        const src = URL.createObjectURL(file);
+        const done = (sec) => { clearTimeout(t); probe.removeAttribute('src'); probe.load(); URL.revokeObjectURL(src); resolve(sec); };
+        const t = setTimeout(() => done(null), TRK_LENGTH_TIMEOUT_MS);
+        probe.preload = 'metadata';
+        probe.addEventListener('loadedmetadata', () => {
+          if (isFinite(probe.duration) && probe.duration > 0) done(Math.max(1, Math.round(probe.duration)));
+          else probe.currentTime = 1e7;
+        });
+        probe.addEventListener('durationchange', () => {
+          if (isFinite(probe.duration) && probe.duration > 0) done(Math.max(1, Math.round(probe.duration)));
+        });
+        probe.addEventListener('error', () => { if (probe.getAttribute('src')) done(null); });
+        probe.src = src;
+      });
+    }
+    // Puts back the length of the audio link in the form (upload stopped or failed).
+    function trkRestoreLength() {
+      if (trk.detected != null) trkSetLength('ready', trk.detected);
+      else if (trk.audioState !== 'loading') trkSetLength(trk.audioState === 'ready' ? 'manual' : 'empty', trk.known.get(trk.audioUrl));
+      else trkSetLength('reading', trk.known.get(trk.audioUrl));
+    }
+    // Resolves true once the form has a length to save.
+    function trkEnsureLength() {
+      return new Promise(resolve => {
+        (function poll() {
+          if (trk.lenState === 'reading') return setTimeout(poll, 120);
+          resolve(parseInt(trkEl('newTrackDuration').value, 10) > 0);
+        })();
+      });
     }
 
     (function wireTrackAudio() {
@@ -3983,8 +4032,9 @@
         if (!a.src) return;
         trkEl('trkDur').textContent = trkFmt(a.duration);
         if (isFinite(a.duration) && a.duration > 0) {
-          trk.detected = Math.round(a.duration);
-          trkShowDetected();
+          trkGotLength(a.duration);
+        } else {
+          trkFindLength();
         }
         a.playbackRate = Number(trkEl('trkSpeed').value) || 1;
         trkSetAudioState('ready');
@@ -3994,12 +4044,20 @@
         if (!a.getAttribute('src')) return;   // ignore the error from clearing src
         a.pause();
         trkSetAudioState('error');
+        trkSetLength('empty');
       });
       a.addEventListener('timeupdate', () => {
         trkEl('trkCur').textContent = trkFmt(a.currentTime);
         if (isFinite(a.duration) && a.duration > 0) trkEl('trkSeek').value = Math.round((a.currentTime / a.duration) * 1000);
       });
-      a.addEventListener('durationchange', () => { if (isFinite(a.duration)) trkEl('trkDur').textContent = trkFmt(a.duration); });
+      a.addEventListener('durationchange', () => {
+        if (!a.getAttribute('src') || !isFinite(a.duration) || a.duration <= 0) return;
+        trkEl('trkDur').textContent = trkFmt(a.duration);
+        // The browser can refine its first estimate, or only now know the length.
+        const searching = trk.detected == null && trk.audioState === 'ready';
+        if (trk.detected !== Math.max(1, Math.round(a.duration))) trkGotLength(a.duration);
+        if (searching) a.currentTime = 0;
+      });
       a.addEventListener('play', trkUpdatePlayBtn);
       a.addEventListener('pause', trkUpdatePlayBtn);
       a.addEventListener('ended', () => { trkUpdatePlayBtn(); trkEl('trkSeek').value = 0; });
@@ -4019,7 +4077,7 @@
         const done = (ok) => { clearTimeout(t); a.removeEventListener('loadedmetadata', onOk); a.removeEventListener('error', onErr); resolve(ok); };
         const onOk = () => done(true);
         const onErr = () => { if (a.getAttribute('src')) done(false); };
-        const t = setTimeout(() => { trkSetAudioState('error'); done(false); }, TRK_LOAD_TIMEOUT_MS);
+        const t = setTimeout(() => { trkSetAudioState('error'); trkSetLength('empty'); done(false); }, TRK_LOAD_TIMEOUT_MS);
         a.addEventListener('loadedmetadata', onOk);
         a.addEventListener('error', onErr);
       });
@@ -4146,6 +4204,11 @@
             return false;
           }
         }
+        if (!(await trkEnsureLength())) {
+          trkEl('newTrackDuration').focus();
+          showToast('Add the song’s length in seconds before saving', 'error');
+          return false;
+        }
         const artUrl = trkEl('newTrackArtworkUrl').value.trim();
         if (artUrl) {
           const ok = await trkEnsureArt();
@@ -4177,7 +4240,6 @@
       trkEl('trkPlayer').classList.remove('buffering');
       trkResetTestChip('trkTestAudio');
       trkResetTestChip('trkTestArt');
-      trkShowDetected();
       trkLoadAudio(trkEl('newTrackAudioUrl').value.trim());
       trkLoadArt(trkEl('newTrackArtworkUrl').value.trim());
       lyrReset();
@@ -4192,7 +4254,7 @@
 
     // ------------------------------------------------------------
     // FILE UPLOADS (songs, artwork, artist photos, playlist covers)
-    // Files go to the server in 1 MB chunks (/api/studio/uploads); the
+    // Files go to the server in small chunks (/api/studio/uploads); the
     // server checks the real file type, stores it and returns a public URL,
     // which is written into the existing URL field. Pasting a link still works.
     // ------------------------------------------------------------
@@ -4256,9 +4318,19 @@
       activeUploads.set(inputId, job);
       const name = file.name.length > 40 ? file.name.slice(0, 37) + '…' : file.name;
       setUploadUi(inputId, 'uploading', `Uploading ${name}… 0%`, 0);
+      // A song's length comes from the file itself; show it straight away.
+      let fileLength = null;
+      const lengthRead = cfg.id !== 'newTrackAudioUrl' ? null : trkFileLength(file).then(sec => {
+        fileLength = sec;
+        if (sec && activeUploads.get(inputId) === job) trkSetLength('ready', sec);
+      });
+      // Frees the partly uploaded file on the server.
+      const discard = () => { if (job.uploadId) studioFetch(`/api/studio/uploads/${job.uploadId}`, { method: 'DELETE' }).catch(() => {}); };
       const fail = (msg) => {
         activeUploads.delete(inputId);
         setUploadUi(inputId, 'error', msg);
+        if (lengthRead) trkRestoreLength();
+        discard();
       };
       try {
         const startRes = await studioFetch('/api/studio/uploads', {
@@ -4299,10 +4371,21 @@
           setUploadUi(inputId, 'uploading', `Uploading ${name}… ${pct}% · ${fmtBytes(sent)} of ${fmtBytes(file.size)}`, pct);
         }
         setUploadUi(inputId, 'uploading', `Checking ${name}…`, 100);
-        const doneRes = await studioFetch(`/api/studio/uploads/${job.uploadId}/complete`, { method: 'POST', signal: controller.signal });
+        let doneRes = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          if (attempt) await new Promise(res => setTimeout(res, 1500 * attempt));
+          try {
+            doneRes = await studioFetch(`/api/studio/uploads/${job.uploadId}/complete`, { method: 'POST', signal: controller.signal });
+            if (doneRes.status < 500) break;
+          } catch (err) {
+            if (controller.signal.aborted || attempt === 3) throw err;
+          }
+        }
+        if (!doneRes) return fail('Network problem while finishing the upload.');
         const done = await doneRes.json().catch(() => ({}));
         if (!doneRes.ok || !done.url) return fail(done.error || 'Upload failed.');
         activeUploads.delete(inputId);
+        if (fileLength) trk.known.set(done.url, fileLength);
         const input = document.getElementById(inputId);
         input.value = done.url;
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -4311,8 +4394,10 @@
         showToast(cfg.kind === 'audio' ? 'Song uploaded' : 'Image uploaded');
       } catch (err) {
         activeUploads.delete(inputId);
-        if (controller.signal.aborted) { setUploadUi(inputId, 'idle'); return; }
+        if (controller.signal.aborted) return; // cancelUpload already reset the form
         setUploadUi(inputId, 'error', err.message || 'Upload failed.');
+        if (lengthRead) trkRestoreLength();
+        discard();
       }
     }
 
@@ -4323,6 +4408,7 @@
       activeUploads.delete(inputId);
       if (job.uploadId) studioFetch(`/api/studio/uploads/${job.uploadId}`, { method: 'DELETE' }).catch(() => {});
       setUploadUi(inputId, 'idle');
+      if (inputId === 'newTrackAudioUrl') trkRestoreLength();
     }
     // Cancels uploads inside a modal that is being closed.
     function cancelUploadsIn(container) {
@@ -4743,7 +4829,8 @@
       const select = document.getElementById('newTrackGenre');
       if (genre && ![...select.options].some(o => o.value === genre)) select.add(new Option(genre, genre));
       if (genre) select.value = genre;
-      document.getElementById('newTrackDuration').value = t.duration_ms ? Math.round(t.duration_ms / 1000) : 240;
+      trk.known.clear();
+      if (t.duration_ms) trk.known.set((t.audio_file || t.stream_url || '').trim(), Math.round(t.duration_ms / 1000));
       document.getElementById('newTrackAudioUrl').value = t.audio_file || t.stream_url || '';
       document.getElementById('newTrackArtworkUrl').value = t.artwork || t.artwork_url || '';
       document.getElementById('newTrackLyrics').value = t.lyrics || '';

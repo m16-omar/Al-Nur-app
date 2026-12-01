@@ -23,28 +23,32 @@ import 'greetings/greeting.dart' as _i7;
 import 'idempotency/idempotency_record.dart' as _i8;
 import 'nupe/nupe_catalog_item.dart' as _i9;
 import 'nupe/nupe_listener.dart' as _i10;
-import 'nupe/nupe_play_event.dart' as _i11;
-import 'nupe/nupe_report.dart' as _i12;
-import 'orders/store_order.dart' as _i13;
-import 'products/store_product.dart' as _i14;
-import 'security/rate_limit_exception.dart' as _i15;
-import 'storage/upload_result.dart' as _i16;
-import 'users/user_account_info.dart' as _i17;
-import 'users/user_address.dart' as _i18;
+import 'nupe/nupe_media_chunk.dart' as _i11;
+import 'nupe/nupe_media_file.dart' as _i12;
+import 'nupe/nupe_play_event.dart' as _i13;
+import 'nupe/nupe_report.dart' as _i14;
+import 'orders/store_order.dart' as _i15;
+import 'products/store_product.dart' as _i16;
+import 'security/rate_limit_exception.dart' as _i17;
+import 'storage/upload_result.dart' as _i18;
+import 'users/user_account_info.dart' as _i19;
+import 'users/user_address.dart' as _i20;
 import 'package:alnur_store_server/src/generated/categories/store_category.dart'
-    as _i19;
-import 'package:alnur_store_server/src/generated/orders/store_order.dart'
-    as _i20;
-import 'package:alnur_store_server/src/generated/products/store_product.dart'
     as _i21;
-import 'package:alnur_store_server/src/generated/users/user_address.dart'
+import 'package:alnur_store_server/src/generated/orders/store_order.dart'
     as _i22;
+import 'package:alnur_store_server/src/generated/products/store_product.dart'
+    as _i23;
+import 'package:alnur_store_server/src/generated/users/user_address.dart'
+    as _i24;
 export 'ai/ai_stylist.dart';
 export 'categories/store_category.dart';
 export 'greetings/greeting.dart';
 export 'idempotency/idempotency_record.dart';
 export 'nupe/nupe_catalog_item.dart';
 export 'nupe/nupe_listener.dart';
+export 'nupe/nupe_media_chunk.dart';
+export 'nupe/nupe_media_file.dart';
 export 'nupe/nupe_play_event.dart';
 export 'nupe/nupe_report.dart';
 export 'orders/store_order.dart';
@@ -381,6 +385,185 @@ class Protocol extends _i1.SerializationManagerServer {
           ],
           type: 'btree',
           isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'nupe_media_chunk',
+      dartName: 'NupeMediaChunk',
+      schema: 'public',
+      module: 'alnur_store',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'nupe_media_chunk_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'fileId',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'chunkIndex',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'data',
+          columnType: _i2.ColumnType.bytea,
+          isNullable: false,
+          dartType: 'dart:typed_data:ByteData',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'nupe_media_chunk_fk_0',
+          columns: ['fileId'],
+          referenceTable: 'nupe_media_file',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'nupe_media_chunk_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'nupe_media_chunk_file_chunk_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'fileId',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'chunkIndex',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'nupe_media_file',
+      dartName: 'NupeMediaFile',
+      schema: 'public',
+      module: 'alnur_store',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'nupe_media_file_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'uploadId',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'kind',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'size',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'chunkSize',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'path',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'storage',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+          columnDefault: '\'database\'::text',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'nupe_media_file_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'nupe_media_file_upload_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'uploadId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'nupe_media_file_path_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'path',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
           isPrimary: false,
         ),
       ],
@@ -1136,29 +1319,35 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i10.NupeListener) {
       return _i10.NupeListener.fromJson(data) as T;
     }
-    if (t == _i11.NupePlayEvent) {
-      return _i11.NupePlayEvent.fromJson(data) as T;
+    if (t == _i11.NupeMediaChunk) {
+      return _i11.NupeMediaChunk.fromJson(data) as T;
     }
-    if (t == _i12.NupeReport) {
-      return _i12.NupeReport.fromJson(data) as T;
+    if (t == _i12.NupeMediaFile) {
+      return _i12.NupeMediaFile.fromJson(data) as T;
     }
-    if (t == _i13.StoreOrder) {
-      return _i13.StoreOrder.fromJson(data) as T;
+    if (t == _i13.NupePlayEvent) {
+      return _i13.NupePlayEvent.fromJson(data) as T;
     }
-    if (t == _i14.StoreProduct) {
-      return _i14.StoreProduct.fromJson(data) as T;
+    if (t == _i14.NupeReport) {
+      return _i14.NupeReport.fromJson(data) as T;
     }
-    if (t == _i15.RateLimitException) {
-      return _i15.RateLimitException.fromJson(data) as T;
+    if (t == _i15.StoreOrder) {
+      return _i15.StoreOrder.fromJson(data) as T;
     }
-    if (t == _i16.StorageUploadResult) {
-      return _i16.StorageUploadResult.fromJson(data) as T;
+    if (t == _i16.StoreProduct) {
+      return _i16.StoreProduct.fromJson(data) as T;
     }
-    if (t == _i17.UserAccountInfo) {
-      return _i17.UserAccountInfo.fromJson(data) as T;
+    if (t == _i17.RateLimitException) {
+      return _i17.RateLimitException.fromJson(data) as T;
     }
-    if (t == _i18.UserAddress) {
-      return _i18.UserAddress.fromJson(data) as T;
+    if (t == _i18.StorageUploadResult) {
+      return _i18.StorageUploadResult.fromJson(data) as T;
+    }
+    if (t == _i19.UserAccountInfo) {
+      return _i19.UserAccountInfo.fromJson(data) as T;
+    }
+    if (t == _i20.UserAddress) {
+      return _i20.UserAddress.fromJson(data) as T;
     }
     if (t == _i1.getType<_i5.AiStylistResponse?>()) {
       return (data != null ? _i5.AiStylistResponse.fromJson(data) : null) as T;
@@ -1178,42 +1367,48 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i10.NupeListener?>()) {
       return (data != null ? _i10.NupeListener.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i11.NupePlayEvent?>()) {
-      return (data != null ? _i11.NupePlayEvent.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i11.NupeMediaChunk?>()) {
+      return (data != null ? _i11.NupeMediaChunk.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i12.NupeReport?>()) {
-      return (data != null ? _i12.NupeReport.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i12.NupeMediaFile?>()) {
+      return (data != null ? _i12.NupeMediaFile.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i13.StoreOrder?>()) {
-      return (data != null ? _i13.StoreOrder.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i13.NupePlayEvent?>()) {
+      return (data != null ? _i13.NupePlayEvent.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i14.StoreProduct?>()) {
-      return (data != null ? _i14.StoreProduct.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i14.NupeReport?>()) {
+      return (data != null ? _i14.NupeReport.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i15.RateLimitException?>()) {
-      return (data != null ? _i15.RateLimitException.fromJson(data) : null)
+    if (t == _i1.getType<_i15.StoreOrder?>()) {
+      return (data != null ? _i15.StoreOrder.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i16.StoreProduct?>()) {
+      return (data != null ? _i16.StoreProduct.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i17.RateLimitException?>()) {
+      return (data != null ? _i17.RateLimitException.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i16.StorageUploadResult?>()) {
-      return (data != null ? _i16.StorageUploadResult.fromJson(data) : null)
+    if (t == _i1.getType<_i18.StorageUploadResult?>()) {
+      return (data != null ? _i18.StorageUploadResult.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i17.UserAccountInfo?>()) {
-      return (data != null ? _i17.UserAccountInfo.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i19.UserAccountInfo?>()) {
+      return (data != null ? _i19.UserAccountInfo.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i18.UserAddress?>()) {
-      return (data != null ? _i18.UserAddress.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i20.UserAddress?>()) {
+      return (data != null ? _i20.UserAddress.fromJson(data) : null) as T;
     }
-    if (t == List<_i14.StoreProduct>) {
+    if (t == List<_i16.StoreProduct>) {
       return (data as List)
-              .map((e) => deserialize<_i14.StoreProduct>(e))
+              .map((e) => deserialize<_i16.StoreProduct>(e))
               .toList()
           as T;
     }
-    if (t == _i1.getType<List<_i14.StoreProduct>?>()) {
+    if (t == _i1.getType<List<_i16.StoreProduct>?>()) {
       return (data != null
               ? (data as List)
-                    .map((e) => deserialize<_i14.StoreProduct>(e))
+                    .map((e) => deserialize<_i16.StoreProduct>(e))
                     .toList()
               : null)
           as T;
@@ -1227,25 +1422,25 @@ class Protocol extends _i1.SerializationManagerServer {
               : null)
           as T;
     }
-    if (t == List<_i19.StoreCategory>) {
+    if (t == List<_i21.StoreCategory>) {
       return (data as List)
-              .map((e) => deserialize<_i19.StoreCategory>(e))
+              .map((e) => deserialize<_i21.StoreCategory>(e))
               .toList()
           as T;
     }
-    if (t == List<_i20.StoreOrder>) {
-      return (data as List).map((e) => deserialize<_i20.StoreOrder>(e)).toList()
+    if (t == List<_i22.StoreOrder>) {
+      return (data as List).map((e) => deserialize<_i22.StoreOrder>(e)).toList()
           as T;
     }
-    if (t == List<_i21.StoreProduct>) {
+    if (t == List<_i23.StoreProduct>) {
       return (data as List)
-              .map((e) => deserialize<_i21.StoreProduct>(e))
+              .map((e) => deserialize<_i23.StoreProduct>(e))
               .toList()
           as T;
     }
-    if (t == List<_i22.UserAddress>) {
+    if (t == List<_i24.UserAddress>) {
       return (data as List)
-              .map((e) => deserialize<_i22.UserAddress>(e))
+              .map((e) => deserialize<_i24.UserAddress>(e))
               .toList()
           as T;
     }
@@ -1269,14 +1464,16 @@ class Protocol extends _i1.SerializationManagerServer {
       _i8.IdempotencyRecord => 'IdempotencyRecord',
       _i9.NupeCatalogItem => 'NupeCatalogItem',
       _i10.NupeListener => 'NupeListener',
-      _i11.NupePlayEvent => 'NupePlayEvent',
-      _i12.NupeReport => 'NupeReport',
-      _i13.StoreOrder => 'StoreOrder',
-      _i14.StoreProduct => 'StoreProduct',
-      _i15.RateLimitException => 'RateLimitException',
-      _i16.StorageUploadResult => 'StorageUploadResult',
-      _i17.UserAccountInfo => 'UserAccountInfo',
-      _i18.UserAddress => 'UserAddress',
+      _i11.NupeMediaChunk => 'NupeMediaChunk',
+      _i12.NupeMediaFile => 'NupeMediaFile',
+      _i13.NupePlayEvent => 'NupePlayEvent',
+      _i14.NupeReport => 'NupeReport',
+      _i15.StoreOrder => 'StoreOrder',
+      _i16.StoreProduct => 'StoreProduct',
+      _i17.RateLimitException => 'RateLimitException',
+      _i18.StorageUploadResult => 'StorageUploadResult',
+      _i19.UserAccountInfo => 'UserAccountInfo',
+      _i20.UserAddress => 'UserAddress',
       _ => null,
     };
   }
@@ -1303,21 +1500,25 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'NupeCatalogItem';
       case _i10.NupeListener():
         return 'NupeListener';
-      case _i11.NupePlayEvent():
+      case _i11.NupeMediaChunk():
+        return 'NupeMediaChunk';
+      case _i12.NupeMediaFile():
+        return 'NupeMediaFile';
+      case _i13.NupePlayEvent():
         return 'NupePlayEvent';
-      case _i12.NupeReport():
+      case _i14.NupeReport():
         return 'NupeReport';
-      case _i13.StoreOrder():
+      case _i15.StoreOrder():
         return 'StoreOrder';
-      case _i14.StoreProduct():
+      case _i16.StoreProduct():
         return 'StoreProduct';
-      case _i15.RateLimitException():
+      case _i17.RateLimitException():
         return 'RateLimitException';
-      case _i16.StorageUploadResult():
+      case _i18.StorageUploadResult():
         return 'StorageUploadResult';
-      case _i17.UserAccountInfo():
+      case _i19.UserAccountInfo():
         return 'UserAccountInfo';
-      case _i18.UserAddress():
+      case _i20.UserAddress():
         return 'UserAddress';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -1359,29 +1560,35 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'NupeListener') {
       return deserialize<_i10.NupeListener>(data['data']);
     }
+    if (dataClassName == 'NupeMediaChunk') {
+      return deserialize<_i11.NupeMediaChunk>(data['data']);
+    }
+    if (dataClassName == 'NupeMediaFile') {
+      return deserialize<_i12.NupeMediaFile>(data['data']);
+    }
     if (dataClassName == 'NupePlayEvent') {
-      return deserialize<_i11.NupePlayEvent>(data['data']);
+      return deserialize<_i13.NupePlayEvent>(data['data']);
     }
     if (dataClassName == 'NupeReport') {
-      return deserialize<_i12.NupeReport>(data['data']);
+      return deserialize<_i14.NupeReport>(data['data']);
     }
     if (dataClassName == 'StoreOrder') {
-      return deserialize<_i13.StoreOrder>(data['data']);
+      return deserialize<_i15.StoreOrder>(data['data']);
     }
     if (dataClassName == 'StoreProduct') {
-      return deserialize<_i14.StoreProduct>(data['data']);
+      return deserialize<_i16.StoreProduct>(data['data']);
     }
     if (dataClassName == 'RateLimitException') {
-      return deserialize<_i15.RateLimitException>(data['data']);
+      return deserialize<_i17.RateLimitException>(data['data']);
     }
     if (dataClassName == 'StorageUploadResult') {
-      return deserialize<_i16.StorageUploadResult>(data['data']);
+      return deserialize<_i18.StorageUploadResult>(data['data']);
     }
     if (dataClassName == 'UserAccountInfo') {
-      return deserialize<_i17.UserAccountInfo>(data['data']);
+      return deserialize<_i19.UserAccountInfo>(data['data']);
     }
     if (dataClassName == 'UserAddress') {
-      return deserialize<_i18.UserAddress>(data['data']);
+      return deserialize<_i20.UserAddress>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -1427,18 +1634,22 @@ class Protocol extends _i1.SerializationManagerServer {
         return _i9.NupeCatalogItem.t;
       case _i10.NupeListener:
         return _i10.NupeListener.t;
-      case _i11.NupePlayEvent:
-        return _i11.NupePlayEvent.t;
-      case _i12.NupeReport:
-        return _i12.NupeReport.t;
-      case _i13.StoreOrder:
-        return _i13.StoreOrder.t;
-      case _i14.StoreProduct:
-        return _i14.StoreProduct.t;
-      case _i17.UserAccountInfo:
-        return _i17.UserAccountInfo.t;
-      case _i18.UserAddress:
-        return _i18.UserAddress.t;
+      case _i11.NupeMediaChunk:
+        return _i11.NupeMediaChunk.t;
+      case _i12.NupeMediaFile:
+        return _i12.NupeMediaFile.t;
+      case _i13.NupePlayEvent:
+        return _i13.NupePlayEvent.t;
+      case _i14.NupeReport:
+        return _i14.NupeReport.t;
+      case _i15.StoreOrder:
+        return _i15.StoreOrder.t;
+      case _i16.StoreProduct:
+        return _i16.StoreProduct.t;
+      case _i19.UserAccountInfo:
+        return _i19.UserAccountInfo.t;
+      case _i20.UserAddress:
+        return _i20.UserAddress.t;
     }
     return null;
   }

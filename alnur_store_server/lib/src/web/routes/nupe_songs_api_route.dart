@@ -599,13 +599,13 @@ class _NupeApiCall {
         } catch (_) {
           return _jsonResponse({'error': 'Invalid request body.'}, statusCode: 400);
         }
-        r = NupeUploads.start(data);
+        r = await NupeUploads.start(session, data);
       } else if (id != null && !complete && request.method == Method.put) {
-        r = await NupeUploads.chunk(id, request);
+        r = await NupeUploads.chunk(session, id, request);
       } else if (id != null && complete && request.method == Method.post) {
         r = await NupeUploads.complete(session, request, id);
       } else if (id != null && !complete && request.method == Method.delete) {
-        r = NupeUploads.cancel(id);
+        r = await NupeUploads.cancel(session, id);
       } else {
         return _jsonResponse({'error': 'Method not allowed'}, statusCode: 405);
       }
