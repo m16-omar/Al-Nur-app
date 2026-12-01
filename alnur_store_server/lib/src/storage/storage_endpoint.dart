@@ -9,7 +9,14 @@ import '../security/admin_auth.dart';
 /// Endpoint for handling file and image uploads and storage backed by Cloudflare R2.
 class StorageEndpoint extends Endpoint {
   static const _maxUploadBytes = 10 * 1024 * 1024; // 10 MB
-  static const _allowedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'};
+  static const _allowedExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'avif',
+  };
 
   /// Only the public bucket can be targeted from clients.
   static String _storage(String? id) {
@@ -99,7 +106,8 @@ class StorageEndpoint extends Endpoint {
         return StorageUploadResult(
           success: false,
           path: sanitizedPath,
-          error: 'Only image files (jpg, png, webp, gif, avif) can be uploaded.',
+          error:
+              'Only image files (jpg, png, webp, gif, avif) can be uploaded.',
         );
       }
       final cleanBase64 = StoragePathHelper.stripBase64Header(base64Data);
@@ -124,7 +132,8 @@ class StorageEndpoint extends Endpoint {
         path: sanitizedPath,
       );
 
-      final detectedMime = mimeType ?? StoragePathHelper.resolveMimeType(sanitizedPath);
+      final detectedMime =
+          mimeType ?? StoragePathHelper.resolveMimeType(sanitizedPath);
 
       return StorageUploadResult(
         success: true,
@@ -212,4 +221,3 @@ class StorageEndpoint extends Endpoint {
     }
   }
 }
-

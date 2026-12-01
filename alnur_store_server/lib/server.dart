@@ -27,8 +27,9 @@ void run(List<String> args) async {
     Protocol(),
     Endpoints(),
     httpResponseHeaders: Headers.build((mh) {
-      mh.accessControlAllowMethods =
-          AccessControlAllowMethodsHeader.methods([Method.post]);
+      mh.accessControlAllowMethods = AccessControlAllowMethodsHeader.methods([
+        Method.post,
+      ]);
     }),
     // Preflight (OPTIONS) is answered by Serverpod before any middleware,
     // so it stays permissive. The real response only carries an
@@ -38,7 +39,13 @@ void run(List<String> args) async {
       mh.accessControlAllowOrigin =
           const AccessControlAllowOriginHeader.wildcard();
       mh.accessControlAllowHeaders = AccessControlAllowHeadersHeader.headers(
-        ['Content-Type', 'Authorization', 'Accept', 'User-Agent', 'X-Requested-With'],
+        [
+          'Content-Type',
+          'Authorization',
+          'Accept',
+          'User-Agent',
+          'X-Requested-With',
+        ],
       );
     }),
   );
@@ -103,14 +110,22 @@ void run(List<String> args) async {
   // no-cache: browsers must revalidate (cheap via ETag) so redesigns show up
   // immediately after a deploy instead of serving a stale cached copy.
   pod.webServer.addRoute(
-    StaticRoute.file(adminFile, cacheControlFactory: StaticRoute.privateNoCache()),
+    StaticRoute.file(
+      adminFile,
+      cacheControlFactory: StaticRoute.privateNoCache(),
+    ),
     '/admin/**',
   );
 
   // Setup the executive Nupe Songs Studio & CMS routes.
-  final nupeAdminFile = File(Uri(path: 'web/nupe-admin/index.html').toFilePath());
+  final nupeAdminFile = File(
+    Uri(path: 'web/nupe-admin/index.html').toFilePath(),
+  );
   pod.webServer.addRoute(
-    StaticRoute.file(nupeAdminFile, cacheControlFactory: StaticRoute.privateNoCache()),
+    StaticRoute.file(
+      nupeAdminFile,
+      cacheControlFactory: StaticRoute.privateNoCache(),
+    ),
     '/nupe-admin/**',
   );
 
@@ -191,7 +206,9 @@ Future<void> _sendWelcomeEmail(
       transaction: transaction,
     );
     if (existing == null) {
-      final name = cleanEmail.contains('@') ? cleanEmail.split('@')[0] : 'Valued Customer';
+      final name = cleanEmail.contains('@')
+          ? cleanEmail.split('@')[0]
+          : 'Valued Customer';
       await UserAccountInfo.db.insertRow(
         session,
         UserAccountInfo(

@@ -4,7 +4,10 @@ import 'package:test/test.dart';
 import 'test_tools/serverpod_test_tools.dart';
 
 void main() {
-  withServerpod('Given Idempotency and Order endpoint', (sessionBuilder, endpoints) {
+  withServerpod('Given Idempotency and Order endpoint', (
+    sessionBuilder,
+    endpoints,
+  ) {
     test(
       'when calling createOrder with the same idempotency key twice, it returns cached order and does not create duplicate in DB',
       () async {
@@ -20,7 +23,8 @@ void main() {
           customerPhone: '+234 803 987 6543',
           shippingAddress: 'Lekki Phase 1, Lagos',
           totalAmount: 28500.0,
-          itemsJson: '[{"name": "Dubai Gold Noir Abaya", "qty": 1, "price": 28500}]',
+          itemsJson:
+              '[{"name": "Dubai Gold Noir Abaya", "qty": 1, "price": 28500}]',
           paymentReference: 'pay_ref_001',
         );
 
@@ -37,7 +41,8 @@ void main() {
           customerPhone: '+234 803 987 6543',
           shippingAddress: 'Lekki Phase 1, Lagos',
           totalAmount: 28500.0,
-          itemsJson: '[{"name": "Dubai Gold Noir Abaya", "qty": 1, "price": 28500}]',
+          itemsJson:
+              '[{"name": "Dubai Gold Noir Abaya", "qty": 1, "price": 28500}]',
           paymentReference: 'pay_ref_001',
         );
 

@@ -5,63 +5,70 @@ import '../security/admin_auth.dart';
 class CategoryEndpoint extends Endpoint {
   /// Default official Al-Nur collections: Rings, Perfumes, Jewelries, Wedding Rings, Wristwatches, Necklaces, Bangles
   static List<StoreCategory> get defaultOfficialCategories => [
-        StoreCategory(
-          categoryId: 'perfumes',
-          name: 'Perfumes & Oud',
-          iconName: 'spa_rounded',
-          tagline: 'Royal Arabian Oud, Vanilla & Musks',
-          intro: 'Long-lasting concentrated perfume oils and royal Arabian scents crafted for Nigerian celebrations.',
-          colorHex: '0xFFF5EDF9',
-        ),
-        StoreCategory(
-          categoryId: 'wedding-rings',
-          name: 'Wedding Rings',
-          iconName: 'diamond_rounded',
-          tagline: '18K Gold Plated & Moissanite Sets',
-          intro: 'Timeless matching couple bands and bridal proposal rings crafted for Nigerian weddings.',
-          colorHex: '0xFFFDF7E7',
-        ),
-        StoreCategory(
-          categoryId: 'wristwatches',
-          name: 'Wristwatches',
-          iconName: 'watch_outlined',
-          tagline: 'Diamond-Bezel & Luxury Steel Timepieces',
-          intro: 'Precision quartz and automatic wristwatches for elegant men, women, and couples.',
-          colorHex: '0xFFE9F0FA',
-        ),
-        StoreCategory(
-          categoryId: 'necklaces',
-          name: 'Luxury Necklaces',
-          iconName: 'diamond_outlined',
-          tagline: 'Dubai Rope Chains, Chokers & Pendants',
-          intro: 'Non-tarnish 18K gold layered chains, Arabic coin medallions, and Austrian bridal chokers crafted for Nigerian weddings and galas.',
-          colorHex: '0xFFF3E8FF',
-        ),
-        StoreCategory(
-          categoryId: 'bangles',
-          name: 'Royal Bangles & Bracelets',
-          iconName: 'circle_outlined',
-          tagline: 'Kano Filigree Bangles & Tennis Bracelets',
-          intro: 'Exquisite embossed gold bangles, open cuffs, and sparkling cubic zirconia tennis bracelets for Owambe and everyday grace.',
-          colorHex: '0xFFFEF3C7',
-        ),
-        StoreCategory(
-          categoryId: 'jewelries',
-          name: 'Fine Jewelry',
-          iconName: 'auto_awesome_rounded',
-          tagline: 'Bridal Sets, Gala Brooches & Ensembles',
-          intro: 'Exquisite 4-piece bridal sets, emerald crystals, and heirloom gold jewelry for grand Nigerian celebrations.',
-          colorHex: '0xFFF9EAE1',
-        ),
-        StoreCategory(
-          categoryId: 'rings',
-          name: 'Rings',
-          iconName: 'circle_outlined',
-          tagline: 'Everyday Luxury, Gemstones & Signet Bands',
-          intro: 'Hand-finished emerald crystals, signets and barakah statement rings.',
-          colorHex: '0xFFE8F1EC',
-        ),
-      ];
+    StoreCategory(
+      categoryId: 'perfumes',
+      name: 'Perfumes & Oud',
+      iconName: 'spa_rounded',
+      tagline: 'Royal Arabian Oud, Vanilla & Musks',
+      intro:
+          'Long-lasting concentrated perfume oils and royal Arabian scents crafted for Nigerian celebrations.',
+      colorHex: '0xFFF5EDF9',
+    ),
+    StoreCategory(
+      categoryId: 'wedding-rings',
+      name: 'Wedding Rings',
+      iconName: 'diamond_rounded',
+      tagline: '18K Gold Plated & Moissanite Sets',
+      intro:
+          'Timeless matching couple bands and bridal proposal rings crafted for Nigerian weddings.',
+      colorHex: '0xFFFDF7E7',
+    ),
+    StoreCategory(
+      categoryId: 'wristwatches',
+      name: 'Wristwatches',
+      iconName: 'watch_outlined',
+      tagline: 'Diamond-Bezel & Luxury Steel Timepieces',
+      intro:
+          'Precision quartz and automatic wristwatches for elegant men, women, and couples.',
+      colorHex: '0xFFE9F0FA',
+    ),
+    StoreCategory(
+      categoryId: 'necklaces',
+      name: 'Luxury Necklaces',
+      iconName: 'diamond_outlined',
+      tagline: 'Dubai Rope Chains, Chokers & Pendants',
+      intro:
+          'Non-tarnish 18K gold layered chains, Arabic coin medallions, and Austrian bridal chokers crafted for Nigerian weddings and galas.',
+      colorHex: '0xFFF3E8FF',
+    ),
+    StoreCategory(
+      categoryId: 'bangles',
+      name: 'Royal Bangles & Bracelets',
+      iconName: 'circle_outlined',
+      tagline: 'Kano Filigree Bangles & Tennis Bracelets',
+      intro:
+          'Exquisite embossed gold bangles, open cuffs, and sparkling cubic zirconia tennis bracelets for Owambe and everyday grace.',
+      colorHex: '0xFFFEF3C7',
+    ),
+    StoreCategory(
+      categoryId: 'jewelries',
+      name: 'Fine Jewelry',
+      iconName: 'auto_awesome_rounded',
+      tagline: 'Bridal Sets, Gala Brooches & Ensembles',
+      intro:
+          'Exquisite 4-piece bridal sets, emerald crystals, and heirloom gold jewelry for grand Nigerian celebrations.',
+      colorHex: '0xFFF9EAE1',
+    ),
+    StoreCategory(
+      categoryId: 'rings',
+      name: 'Rings',
+      iconName: 'circle_outlined',
+      tagline: 'Everyday Luxury, Gemstones & Signet Bands',
+      intro:
+          'Hand-finished emerald crystals, signets and barakah statement rings.',
+      colorHex: '0xFFE8F1EC',
+    ),
+  ];
 
   /// Fetches all active store categories, migrating legacy categories if present.
   Future<List<StoreCategory>> getCategories(Session session) async {
@@ -70,15 +77,17 @@ class CategoryEndpoint extends Endpoint {
       orderBy: (t) => t.id,
     );
 
-    final bool hasLegacy = existing.any((c) =>
-        c.categoryId == 'abayas' ||
-        c.categoryId == 'hijabs' ||
-        c.categoryId == 'jalabias' ||
-        c.categoryId == 'thobes' ||
-        c.categoryId == 'silk-khimars' ||
-        c.categoryId == 'prayer' ||
-        c.categoryId == 'jilbabs' ||
-        c.categoryId == 'khimars');
+    final bool hasLegacy = existing.any(
+      (c) =>
+          c.categoryId == 'abayas' ||
+          c.categoryId == 'hijabs' ||
+          c.categoryId == 'jalabias' ||
+          c.categoryId == 'thobes' ||
+          c.categoryId == 'silk-khimars' ||
+          c.categoryId == 'prayer' ||
+          c.categoryId == 'jilbabs' ||
+          c.categoryId == 'khimars',
+    );
 
     if (existing.isNotEmpty && !hasLegacy) {
       return existing;

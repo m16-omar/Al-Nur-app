@@ -1,7 +1,8 @@
 import 'package:alnur_store_server/src/generated/protocol.dart';
 import 'package:alnur_store_server/src/security/admin_auth.dart';
 import 'package:serverpod_auth_idp_server/core.dart' show AuthUser;
-import 'package:serverpod_auth_idp_server/providers/email.dart' show EmailAccount;
+import 'package:serverpod_auth_idp_server/providers/email.dart'
+    show EmailAccount;
 import 'package:test/test.dart';
 
 import 'test_tools/serverpod_test_tools.dart';
@@ -16,7 +17,10 @@ void main() {
     setUp(() async {
       final session = sessionBuilder.build();
       Future<String> makeCustomer(String email) async {
-        final user = await AuthUser.db.insertRow(session, AuthUser(scopeNames: {}, blocked: false));
+        final user = await AuthUser.db.insertRow(
+          session,
+          AuthUser(scopeNames: {}, blocked: false),
+        );
         await EmailAccount.db.insertRow(
           session,
           EmailAccount(authUserId: user.id!, email: email, passwordHash: 'x'),
@@ -26,15 +30,21 @@ void main() {
 
       alice = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.authenticationInfo(
-            await makeCustomer('alice@example.com'), {}),
+          await makeCustomer('alice@example.com'),
+          {},
+        ),
       );
       bob = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.authenticationInfo(
-            await makeCustomer('bob@example.com'), {}),
+          await makeCustomer('bob@example.com'),
+          {},
+        ),
       );
       admin = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.authenticationInfo(
-            'alnur-admin:admin@alnur.store', {AlnurAdminAuth.scope}),
+          'alnur-admin:admin@alnur.store',
+          {AlnurAdminAuth.scope},
+        ),
       );
       anonymous = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.unauthenticated(),
@@ -53,58 +63,91 @@ void main() {
       isAvailable: true,
     );
 
-    test('createProduct: anonymous -> unauthenticated, customer -> forbidden, admin -> ok', () async {
-      await expectLater(endpoints.product.createProduct(anonymous, product),
-          throwsA(isA<ServerpodUnauthenticatedException>()));
-      await expectLater(endpoints.product.createProduct(alice, product),
-          throwsA(isA<ServerpodInsufficientAccessException>()));
-      final created = await endpoints.product.createProduct(admin, product);
-      expect(created.id, isNotNull);
-    });
+    test(
+      'createProduct: anonymous -> unauthenticated, customer -> forbidden, admin -> ok',
+      () async {
+        await expectLater(
+          endpoints.product.createProduct(anonymous, product),
+          throwsA(isA<ServerpodUnauthenticatedException>()),
+        );
+        await expectLater(
+          endpoints.product.createProduct(alice, product),
+          throwsA(isA<ServerpodInsufficientAccessException>()),
+        );
+        final created = await endpoints.product.createProduct(admin, product);
+        expect(created.id, isNotNull);
+      },
+    );
 
     test('order management and customer list are admin-only', () async {
-      await expectLater(endpoints.order.deleteOrder(alice, orderRef: 'x'),
-          throwsA(isA<ServerpodInsufficientAccessException>()));
-      await expectLater(endpoints.order.updatePaymentStatus(alice, orderRef: 'x', paymentStatus: 'paid'),
-          throwsA(isA<ServerpodInsufficientAccessException>()));
-      await expectLater(endpoints.user.getAdminCustomers(anonymous),
-          throwsA(isA<ServerpodUnauthenticatedException>()));
+      await expectLater(
+        endpoints.order.deleteOrder(alice, orderRef: 'x'),
+        throwsA(isA<ServerpodInsufficientAccessException>()),
+      );
+      await expectLater(
+        endpoints.order.updatePaymentStatus(
+          alice,
+          orderRef: 'x',
+          paymentStatus: 'paid',
+        ),
+        throwsA(isA<ServerpodInsufficientAccessException>()),
+      );
+      await expectLater(
+        endpoints.user.getAdminCustomers(anonymous),
+        throwsA(isA<ServerpodUnauthenticatedException>()),
+      );
       expect(await endpoints.user.getAdminCustomers(admin), startsWith('['));
     });
 
     test('customers can only read their own profile and addresses', () async {
-      final mine = await endpoints.user.getProfile(alice, email: 'alice@example.com');
-      expect(mine.userEmail, 'alice@example.com');
-      await expectLater(endpoints.user.getProfile(alice, email: 'bob@example.com'),
-          throwsA(isA<ServerpodInsufficientAccessException>()));
-      await expectLater(endpoints.user.getAddresses(anonymous, email: 'alice@example.com'),
-          throwsA(isA<ServerpodUnauthenticatedException>()));
-    });
-
-    test('a customer cannot overwrite another customer\'s address by id', () async {
-      final bobs = await endpoints.user.saveAddress(
-        bob,
-        address: UserAddress(
-          userEmail: 'bob@example.com',
-          title: 'Home',
-          recipientName: 'Bob',
-          phoneNumber: '080',
-          streetAddress: '1 Street',
-          city: 'Lagos',
-          state: 'Lagos',
-          isDefault: true,
-        ),
+      final mine = await endpoints.user.getProfile(
+        alice,
+        email: 'alice@example.com',
       );
+      expect(mine.userEmail, 'alice@example.com');
       await expectLater(
-        endpoints.user.saveAddress(
-          alice,
-          address: bobs.copyWith(userEmail: 'alice@example.com', streetAddress: 'hijacked'),
-        ),
+        endpoints.user.getProfile(alice, email: 'bob@example.com'),
         throwsA(isA<ServerpodInsufficientAccessException>()),
       );
-      final still = await UserAddress.db.findById(sessionBuilder.build(), bobs.id!);
-      expect(still!.streetAddress, '1 Street');
+      await expectLater(
+        endpoints.user.getAddresses(anonymous, email: 'alice@example.com'),
+        throwsA(isA<ServerpodUnauthenticatedException>()),
+      );
     });
+
+    test(
+      'a customer cannot overwrite another customer\'s address by id',
+      () async {
+        final bobs = await endpoints.user.saveAddress(
+          bob,
+          address: UserAddress(
+            userEmail: 'bob@example.com',
+            title: 'Home',
+            recipientName: 'Bob',
+            phoneNumber: '080',
+            streetAddress: '1 Street',
+            city: 'Lagos',
+            state: 'Lagos',
+            isDefault: true,
+          ),
+        );
+        await expectLater(
+          endpoints.user.saveAddress(
+            alice,
+            address: bobs.copyWith(
+              userEmail: 'alice@example.com',
+              streetAddress: 'hijacked',
+            ),
+          ),
+          throwsA(isA<ServerpodInsufficientAccessException>()),
+        );
+        final still = await UserAddress.db.findById(
+          sessionBuilder.build(),
+          bobs.id!,
+        );
+        expect(still!.streetAddress, '1 Street');
+      },
+    );
 
     test('orders: clients cannot mark paid, only owners see orders', () async {
       final order = await endpoints.order.createOrder(
@@ -136,10 +179,31 @@ void main() {
         throwsA(isA<ServerpodInsufficientAccessException>()),
       );
 
-      expect(await endpoints.order.getOrders(alice, customerEmail: 'alice@example.com'), hasLength(1));
-      expect(await endpoints.order.getOrders(bob, customerEmail: 'alice@example.com'), isEmpty);
-      expect(await endpoints.order.getOrders(anonymous, customerEmail: 'alice@example.com'), isEmpty);
-      expect(await endpoints.order.getOrders(anonymous, adminKey: 'AlNur2026!'), isEmpty);
+      expect(
+        await endpoints.order.getOrders(
+          alice,
+          customerEmail: 'alice@example.com',
+        ),
+        hasLength(1),
+      );
+      expect(
+        await endpoints.order.getOrders(
+          bob,
+          customerEmail: 'alice@example.com',
+        ),
+        isEmpty,
+      );
+      expect(
+        await endpoints.order.getOrders(
+          anonymous,
+          customerEmail: 'alice@example.com',
+        ),
+        isEmpty,
+      );
+      expect(
+        await endpoints.order.getOrders(anonymous, adminKey: 'AlNur2026!'),
+        isEmpty,
+      );
       expect(await endpoints.order.getOrders(admin), isNotEmpty);
     });
 

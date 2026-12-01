@@ -1,0 +1,23 @@
+### A song or image uploaded from Nupe Studio. Its bytes are in NupeMediaChunk.
+class: NupeMediaFile
+table: nupe_media_file
+serverOnly: true
+fields:
+  ### Upload id used by the Studio while the file is being sent.
+  uploadId: String
+  ### "audio" or "image".
+  kind: String
+  size: int
+  chunkSize: int
+  ### Where the file is served under /media. Null until the upload completes.
+  path: String?
+  ### "database" (NupeMediaChunk) or "r2".
+  storage: String, default='database'
+  createdAt: DateTime
+indexes:
+  nupe_media_file_upload_idx:
+    fields: uploadId
+    unique: true
+  nupe_media_file_path_idx:
+    fields: path
+    unique: true

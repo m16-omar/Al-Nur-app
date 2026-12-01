@@ -3,7 +3,8 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_idp_server/core.dart' show Argon2HashUtil, Argon2HashParameters;
+import 'package:serverpod_auth_idp_server/core.dart'
+    show Argon2HashUtil, Argon2HashParameters;
 
 import '../generated/protocol.dart';
 
@@ -51,7 +52,7 @@ class NupeListenerService {
     final errors = <String, List<String>>{};
     if (!_usernamePattern.hasMatch(username)) {
       errors['username'] = [
-        'Username must be 3–30 characters: letters, numbers, "_" or ".".'
+        'Username must be 3–30 characters: letters, numbers, "_" or ".".',
       ];
     }
     if (!_emailPattern.hasMatch(email)) {
@@ -66,27 +67,40 @@ class NupeListenerService {
   // ---------------------------------------------------------------------------
   // Password hashing
   //
-  // New hashes use Argon2id (OWASP minimum: 19 MiB memory, 2 passes, 1 lane)
-  // in PHC format ("$argon2id$..."), computed in a background isolate.
-  // Older PBKDF2-HMAC-SHA256 hashes ("60000$salt$hash") still verify and are
-  // upgraded to Argon2id on the next successful sign-in.
+  // New hashes use Argon2id in PHC format ("$argon2id$..."), computed in a
+  // background isolate, with the same cost Serverpod uses for its own email
+  // accounts (4 MiB, 3 passes, 1 lane). The heavier OWASP profile (19 MiB,
+  // 2 passes) took ~9 s per sign-in on the Serverpod Cloud instance.
+  // Older hashes (PBKDF2 "60000$salt$hash", or Argon2 with other costs)
+  // still verify and are re-hashed on the next successful sign-in.
   // ---------------------------------------------------------------------------
 
   static final Argon2HashUtil _argon2 = Argon2HashUtil(
     hashPepper: 'nupe-listener-v1',
     hashSaltLength: 16,
-    parameters: Argon2HashParameters(memory: 19456, iterations: 2, lanes: 1),
+    parameters: Argon2HashParameters(
+      memory: _argonMemoryKiB,
+      iterations: _argonIterations,
+      lanes: 1,
+    ),
   );
+  static const _argonMemoryKiB = 4096;
+  static const _argonIterations = 3;
+  static const _argonCostTag = 'm=$_argonMemoryKiB,t=$_argonIterations,p=1';
 
   static Future<String> hashPassword(String password) =>
       _argon2.createHashFromString(secret: password);
 
-  /// True for hashes that should be upgraded to Argon2id.
-  static bool needsRehash(String stored) => !stored.startsWith(r'$argon2');
+  /// True for hashes that should be re-hashed with the current settings.
+  static bool needsRehash(String stored) =>
+      !stored.startsWith(r'$argon2id$') || !stored.contains(_argonCostTag);
 
   static Future<bool> verifyPassword(String password, String stored) async {
     if (stored.startsWith(r'$argon2')) {
-      return _argon2.validateHashFromString(secret: password, hashString: stored);
+      return _argon2.validateHashFromString(
+        secret: password,
+        hashString: stored,
+      );
     }
     return _verifyLegacyPbkdf2(password, stored);
   }
@@ -107,13 +121,21 @@ class NupeListenerService {
     if (iterations == null || iterations < 1) return false;
     final salt = base64.decode(parts[1]);
     final expected = base64.decode(parts[2]);
-    final actual =
-        _pbkdf2(utf8.encode(password), salt, iterations, expected.length);
+    final actual = _pbkdf2(
+      utf8.encode(password),
+      salt,
+      iterations,
+      expected.length,
+    );
     return _constantTimeEquals(actual, expected);
   }
 
   static List<int> _pbkdf2(
-      List<int> password, List<int> salt, int iterations, int keyLength) {
+    List<int> password,
+    List<int> salt,
+    int iterations,
+    int keyLength,
+  ) {
     final hmac = Hmac(sha256, password);
     final out = <int>[];
     var block = 1;
@@ -151,7 +173,8 @@ class NupeListenerService {
   // ---------------------------------------------------------------------------
 
   static List<int> _secret(Session session) {
-    final configured = session.passwords['nupeListenerTokenSecret'] ??
+    final configured =
+        session.passwords['nupeListenerTokenSecret'] ??
         session.passwords['serviceSecret'];
     if (configured != null && configured.isNotEmpty) {
       return utf8.encode('nupe-listener:$configured');
@@ -174,20 +197,32 @@ class NupeListenerService {
   static List<int> _unb64(String value) =>
       base64Url.decode(value.padRight((value.length + 3) ~/ 4 * 4, '='));
 
-  static String _issue(Session session, int listenerId, String type, Duration ttl) {
-    final payload = _b64(utf8.encode(jsonEncode({
-      'sub': listenerId,
-      'typ': type,
-      'exp': DateTime.now().toUtc().add(ttl).millisecondsSinceEpoch ~/ 1000,
-      'n': _b64(List<int>.generate(6, (_) => _random.nextInt(256))),
-    })));
-    final signature =
-        _b64(Hmac(sha256, _secret(session)).convert(utf8.encode(payload)).bytes);
+  static String _issue(
+    Session session,
+    int listenerId,
+    String type,
+    Duration ttl,
+  ) {
+    final payload = _b64(
+      utf8.encode(
+        jsonEncode({
+          'sub': listenerId,
+          'typ': type,
+          'exp': DateTime.now().toUtc().add(ttl).millisecondsSinceEpoch ~/ 1000,
+          'n': _b64(List<int>.generate(6, (_) => _random.nextInt(256))),
+        }),
+      ),
+    );
+    final signature = _b64(
+      Hmac(sha256, _secret(session)).convert(utf8.encode(payload)).bytes,
+    );
     return '$_tokenPrefix.$payload.$signature';
   }
 
   static ({String access, String refresh}) issueTokens(
-      Session session, int listenerId) {
+    Session session,
+    int listenerId,
+  ) {
     return (
       access: _issue(session, listenerId, 'access', accessTtl),
       refresh: _issue(session, listenerId, 'refresh', refreshTtl),
@@ -198,17 +233,26 @@ class NupeListenerService {
       token.startsWith('$_tokenPrefix.');
 
   /// Returns the listener id if [token] is a valid, unexpired token of [type].
-  static int? verifyToken(Session session, String token, {String type = 'access'}) {
+  static int? verifyToken(
+    Session session,
+    String token, {
+    String type = 'access',
+  }) {
     final parts = token.split('.');
     if (parts.length != 3 || parts[0] != _tokenPrefix) return null;
     try {
-      final expected =
-          Hmac(sha256, _secret(session)).convert(utf8.encode(parts[1])).bytes;
+      final expected = Hmac(
+        sha256,
+        _secret(session),
+      ).convert(utf8.encode(parts[1])).bytes;
       if (!_constantTimeEquals(_unb64(parts[2]), expected)) return null;
-      final data = jsonDecode(utf8.decode(_unb64(parts[1]))) as Map<String, dynamic>;
+      final data =
+          jsonDecode(utf8.decode(_unb64(parts[1]))) as Map<String, dynamic>;
       if (data['typ'] != type) return null;
       final exp = data['exp'] as int;
-      if (DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 >= exp) return null;
+      if (DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 >= exp) {
+        return null;
+      }
       return data['sub'] as int;
     } catch (_) {
       return null;
@@ -243,7 +287,9 @@ class NupeListenerService {
     final now = DateTime.now().toUtc();
     final last = _lastPresenceWrite[listenerId];
     final hasDetail = activity != null || platform != null;
-    if (!hasDetail && last != null && now.difference(last) < _presenceWriteGap) {
+    if (!hasDetail &&
+        last != null &&
+        now.difference(last) < _presenceWriteGap) {
       return;
     }
     _lastPresenceWrite[listenerId] = now;
@@ -272,7 +318,9 @@ class NupeListenerService {
 
   static bool isOnline(NupeListener listener, [DateTime? now]) {
     final seen = listener.lastSeenAt;
-    if (seen == null || listener.lastActivity == signedOutActivity) return false;
+    if (seen == null || listener.lastActivity == signedOutActivity) {
+      return false;
+    }
     return (now ?? DateTime.now().toUtc()).difference(seen) <= onlineWindow;
   }
 
@@ -283,7 +331,8 @@ class NupeListenerService {
       where: (t) =>
           (t.lastSeenAt > cutoff) &
           t.isDisabled.equals(false) &
-          (t.lastActivity.equals(null) | t.lastActivity.notEquals(signedOutActivity)),
+          (t.lastActivity.equals(null) |
+              t.lastActivity.notEquals(signedOutActivity)),
     );
   }
 
@@ -292,36 +341,36 @@ class NupeListenerService {
   // ---------------------------------------------------------------------------
 
   static String fullName(NupeListener l) {
-    final name = [l.firstName, l.lastName]
-        .where((p) => p != null && p.trim().isNotEmpty)
-        .join(' ')
-        .trim();
+    final name = [
+      l.firstName,
+      l.lastName,
+    ].where((p) => p != null && p.trim().isNotEmpty).join(' ').trim();
     return name.isEmpty ? l.email : name;
   }
 
   /// Profile returned to the listener app (`/api/auth/me`).
   static Map<String, dynamic> toProfileJson(NupeListener l) => {
-        'id': l.id,
-        'username': l.username,
-        'email': l.email,
-        'full_name': fullName(l),
-        'first_name': l.firstName ?? '',
-        'last_name': l.lastName ?? '',
-        'is_staff': false,
-        'date_joined': l.createdAt.toUtc().toIso8601String(),
-      };
+    'id': l.id,
+    'username': l.username,
+    'email': l.email,
+    'full_name': fullName(l),
+    'first_name': l.firstName ?? '',
+    'last_name': l.lastName ?? '',
+    'is_staff': false,
+    'date_joined': l.createdAt.toUtc().toIso8601String(),
+  };
 
   /// Row returned to the Nupe Studio admin (never includes the password hash).
   static Map<String, dynamic> toAdminJson(NupeListener l, DateTime now) => {
-        'id': l.id,
-        'username': l.username,
-        'email': l.email,
-        'full_name': fullName(l),
-        'created_at': l.createdAt.toUtc().toIso8601String(),
-        'last_seen_at': l.lastSeenAt?.toUtc().toIso8601String(),
-        'last_activity': l.lastActivity,
-        'platform': l.platform,
-        'is_online': !l.isDisabled && isOnline(l, now),
-        'is_disabled': l.isDisabled,
-      };
+    'id': l.id,
+    'username': l.username,
+    'email': l.email,
+    'full_name': fullName(l),
+    'created_at': l.createdAt.toUtc().toIso8601String(),
+    'last_seen_at': l.lastSeenAt?.toUtc().toIso8601String(),
+    'last_activity': l.lastActivity,
+    'platform': l.platform,
+    'is_online': !l.isDisabled && isOnline(l, now),
+    'is_disabled': l.isDisabled,
+  };
 }

@@ -36,7 +36,7 @@ class StoragePathHelper {
   }) {
     final ext = p.extension(filename).toLowerCase();
     final nameWithoutExt = p.basenameWithoutExtension(filename);
-    
+
     final base = (slug != null && slug.trim().isNotEmpty)
         ? slug.trim()
         : nameWithoutExt;
@@ -48,7 +48,10 @@ class StoragePathHelper {
         .replaceAll(RegExp(r'^-|-$'), '');
 
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final randomSuffix = _random.nextInt(0xFFFFF).toRadixString(16).padLeft(5, '0');
+    final randomSuffix = _random
+        .nextInt(0xFFFFF)
+        .toRadixString(16)
+        .padLeft(5, '0');
 
     final effectiveBase = sanitizedBase.isEmpty ? 'upload' : sanitizedBase;
     final cleanExt = ext.isNotEmpty ? ext : '.bin';
@@ -73,4 +76,3 @@ class StoragePathHelper {
     return lookupMimeType(pathOrFilename) ?? 'application/octet-stream';
   }
 }
-

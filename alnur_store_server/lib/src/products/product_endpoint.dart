@@ -14,14 +14,18 @@ class ProductEndpoint extends Endpoint {
     String? categoryId,
     String? search,
   }) async {
-    if (search != null && search.length > 100) search = search.substring(0, 100);
+    if (search != null && search.length > 100) {
+      search = search.substring(0, 100);
+    }
     final existing = await StoreProduct.db.find(session);
-    final hasLegacy = existing.any((p) =>
-        p.categoryId == 'abayas' ||
-        p.categoryId == 'hijabs' ||
-        p.categoryId == 'jalabias' ||
-        p.categoryId == 'thobes' ||
-        p.categoryId == 'silk-khimars');
+    final hasLegacy = existing.any(
+      (p) =>
+          p.categoryId == 'abayas' ||
+          p.categoryId == 'hijabs' ||
+          p.categoryId == 'jalabias' ||
+          p.categoryId == 'thobes' ||
+          p.categoryId == 'silk-khimars',
+    );
 
     if (existing.isEmpty || hasLegacy) {
       if (hasLegacy) {
@@ -36,11 +40,14 @@ class ProductEndpoint extends Endpoint {
       session,
       where: (t) {
         Expression? exp;
-        if (categoryId != null && categoryId.isNotEmpty && categoryId != 'all') {
+        if (categoryId != null &&
+            categoryId.isNotEmpty &&
+            categoryId != 'all') {
           exp = t.categoryId.equals(categoryId);
         }
         if (search != null && search.trim().isNotEmpty) {
-          final queryExp = t.name.ilike('%${search.trim()}%') |
+          final queryExp =
+              t.name.ilike('%${search.trim()}%') |
               t.description.ilike('%${search.trim()}%');
           exp = exp != null ? (exp & queryExp) : queryExp;
         }
@@ -71,8 +78,12 @@ class ProductEndpoint extends Endpoint {
 
   /// Toggles favorite status on a product.
   Future<StoreProduct?> toggleFavorite(Session session, int productId) async {
-    RateLimiter.enforce(session, 'product.toggleFavorite',
-        max: 60, window: const Duration(minutes: 1));
+    RateLimiter.enforce(
+      session,
+      'product.toggleFavorite',
+      max: 60,
+      window: const Duration(minutes: 1),
+    );
     final product = await StoreProduct.db.findById(session, productId);
     if (product == null) return null;
 
@@ -125,7 +136,11 @@ class ProductEndpoint extends Endpoint {
       name: InputSanitizer.text(p.name, maxLength: 160),
       slug: InputSanitizer.text(p.slug, maxLength: 160),
       categoryId: InputSanitizer.text(p.categoryId, maxLength: 60),
-      description: InputSanitizer.text(p.description, maxLength: 4000, multiline: true),
+      description: InputSanitizer.text(
+        p.description,
+        maxLength: 4000,
+        multiline: true,
+      ),
       imageUrl: InputSanitizer.imageUrl(p.imageUrl) ?? '',
     );
   }

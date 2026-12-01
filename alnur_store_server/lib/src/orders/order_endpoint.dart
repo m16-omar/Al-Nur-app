@@ -29,8 +29,12 @@ class OrderEndpoint extends Endpoint {
     required String itemsJson,
     String? paymentReference,
   }) async {
-    RateLimiter.enforce(session, 'order.createOrder',
-        max: 20, window: const Duration(hours: 1));
+    RateLimiter.enforce(
+      session,
+      'order.createOrder',
+      max: 20,
+      window: const Duration(hours: 1),
+    );
 
     // ---- Validate & clean input ----
     final cleanEmail = InputSanitizer.email(customerEmail);
@@ -62,7 +66,10 @@ class OrderEndpoint extends Endpoint {
     customerPhone = InputSanitizer.phone(customerPhone);
     shippingAddress = InputSanitizer.text(shippingAddress, maxLength: 400);
     itemsJson = _sanitizeItems(itemsJson);
-    paymentReference = InputSanitizer.optionalText(paymentReference, maxLength: 120);
+    paymentReference = InputSanitizer.optionalText(
+      paymentReference,
+      maxLength: 120,
+    );
 
     return await IdempotencyManager.run<StoreOrder>(
       session: session,
@@ -100,8 +107,7 @@ class OrderEndpoint extends Endpoint {
           updatedAt: now,
         );
 
-        final insertedOrder =
-            await StoreOrder.db.insertRow(session, newOrder);
+        final insertedOrder = await StoreOrder.db.insertRow(session, newOrder);
 
         // Dispatch branded confirmation email (Stage 1: Order Placed & Confirmed) to customer asynchronously
         unawaited(
@@ -114,8 +120,10 @@ class OrderEndpoint extends Endpoint {
             totalAmount: totalAmount,
             canonicalStatus: 'placed',
           ).timeout(const Duration(seconds: 8)).catchError((e) {
-            session.log('Failed to dispatch order status email: $e',
-                level: LogLevel.warning);
+            session.log(
+              'Failed to dispatch order status email: $e',
+              level: LogLevel.warning,
+            );
             return false;
           }),
         );
@@ -138,10 +146,22 @@ class OrderEndpoint extends Endpoint {
   static String normalizeFulfillmentStatus(String raw) {
     final lower = raw.toLowerCase().trim().replaceAll(' ', '_');
     if (lower.contains('cancel')) return 'cancelled';
-    if (lower.contains('deliver') || lower.contains('complete')) return 'delivered';
-    if (lower.contains('out_for_delivery') || lower.contains('transit')) return 'out_for_delivery';
-    if (lower.contains('ship') || lower.contains('dispatch') || lower.contains('courier')) return 'shipped';
-    if (lower.contains('tailor') || lower.contains('process') || lower.contains('craft')) return 'processing';
+    if (lower.contains('deliver') || lower.contains('complete')) {
+      return 'delivered';
+    }
+    if (lower.contains('out_for_delivery') || lower.contains('transit')) {
+      return 'out_for_delivery';
+    }
+    if (lower.contains('ship') ||
+        lower.contains('dispatch') ||
+        lower.contains('courier')) {
+      return 'shipped';
+    }
+    if (lower.contains('tailor') ||
+        lower.contains('process') ||
+        lower.contains('craft')) {
+      return 'processing';
+    }
     if (lower.contains('place') || lower.contains('confirm')) return 'placed';
     return 'processing';
   }
@@ -203,7 +223,12 @@ class OrderEndpoint extends Endpoint {
 
   /// Payment statuses an admin may set.
   static const _paymentStatuses = {
-    'paid', 'pending', 'refunded', 'failed', 'verified', 'cancelled',
+    'paid',
+    'pending',
+    'refunded',
+    'failed',
+    'verified',
+    'cancelled',
   };
 
   /// Cleans the free-text fields inside the order items JSON.
@@ -211,14 +236,18 @@ class OrderEndpoint extends Endpoint {
     final list = jsonDecode(itemsJson) as List;
     final cleaned = list.take(200).map((item) {
       if (item is! Map) return <String, dynamic>{};
-      return item.map((k, v) => MapEntry(
-            InputSanitizer.text('$k', maxLength: 40),
-            v is String
-                ? (k == 'imageUrl'
+      return item.map(
+        (k, v) => MapEntry(
+          InputSanitizer.text('$k', maxLength: 40),
+          v is String
+              ? (k == 'imageUrl'
                     ? (InputSanitizer.imageUrl(v) ?? '')
                     : InputSanitizer.text(v, maxLength: 300))
-                : (v is num || v is bool || v == null ? v : InputSanitizer.text('$v', maxLength: 300)),
-          ));
+              : (v is num || v is bool || v == null
+                    ? v
+                    : InputSanitizer.text('$v', maxLength: 300)),
+        ),
+      );
     }).toList();
     return jsonEncode(cleaned);
   }
@@ -234,8 +263,12 @@ class OrderEndpoint extends Endpoint {
     String? customerPhone,
     String? redirectUrl,
   }) async {
-    RateLimiter.enforce(session, 'order.initializeMonnifyPayment',
-        max: 20, window: const Duration(minutes: 10));
+    RateLimiter.enforce(
+      session,
+      'order.initializeMonnifyPayment',
+      max: 20,
+      window: const Duration(minutes: 10),
+    );
     if (!amount.isFinite || amount <= 0 || amount > 100000000) {
       throw ArgumentError('Invalid amount.');
     }
@@ -244,9 +277,13 @@ class OrderEndpoint extends Endpoint {
     final monnifyContractCode = _secret(session, 'monnifyContractCode');
     final monnifyBaseUrl =
         _secret(session, 'monnifyBaseUrl') ?? 'https://sandbox.monnify.com';
-    if (monnifyApiKey == null || monnifySecretKey == null || monnifyContractCode == null) {
-      session.log('Monnify is not configured (monnifyApiKey / monnifySecretKey / monnifyContractCode).',
-          level: LogLevel.error);
+    if (monnifyApiKey == null ||
+        monnifySecretKey == null ||
+        monnifyContractCode == null) {
+      session.log(
+        'Monnify is not configured (monnifyApiKey / monnifySecretKey / monnifyContractCode).',
+        level: LogLevel.error,
+      );
       return null;
     }
     customerName = InputSanitizer.text(customerName, maxLength: 120);
@@ -254,7 +291,8 @@ class OrderEndpoint extends Endpoint {
     orderRef = InputSanitizer.text(orderRef, maxLength: 80);
     redirectUrl = InputSanitizer.url(redirectUrl);
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 12);
 
       // 1. Authenticate with Monnify API to retrieve bearer access token
       final authStr = '$monnifyApiKey:$monnifySecretKey';
@@ -266,10 +304,15 @@ class OrderEndpoint extends Endpoint {
       loginReq.headers.set('User-Agent', 'AlNurStore-Serverpod/1.0 (Darwin)');
       loginReq.headers.contentType = ContentType.json;
 
-      final loginResp = await loginReq.close().timeout(const Duration(seconds: 10));
+      final loginResp = await loginReq.close().timeout(
+        const Duration(seconds: 10),
+      );
       if (loginResp.statusCode != 200) {
         final errBody = await loginResp.transform(utf8.decoder).join();
-        session.log('Monnify auth failed: ${loginResp.statusCode} -> $errBody', level: LogLevel.error);
+        session.log(
+          'Monnify auth failed: ${loginResp.statusCode} -> $errBody',
+          level: LogLevel.error,
+        );
         return null;
       }
 
@@ -282,22 +325,31 @@ class OrderEndpoint extends Endpoint {
       }
 
       // 2. Initialize transaction
-      final initUri = Uri.parse('$monnifyBaseUrl/api/v1/merchant/transactions/init-transaction');
+      final initUri = Uri.parse(
+        '$monnifyBaseUrl/api/v1/merchant/transactions/init-transaction',
+      );
       final initReq = await client.postUrl(initUri);
       initReq.headers.set('Authorization', 'Bearer $accessToken');
       initReq.headers.set('User-Agent', 'AlNurStore-Serverpod/1.0 (Darwin)');
       initReq.headers.contentType = ContentType.json;
 
-      final paymentRef = '$orderRef-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-      final effectiveRedirect = (redirectUrl != null && redirectUrl.trim().isNotEmpty)
+      final paymentRef =
+          '$orderRef-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+      final effectiveRedirect =
+          (redirectUrl != null && redirectUrl.trim().isNotEmpty)
           ? redirectUrl.trim()
           : 'https://al-nur-tau.vercel.app/orders?success=1&ref=$orderRef';
       final payload = jsonEncode({
         'amount': amount,
-        'customerName': customerName.trim().isNotEmpty ? customerName.trim() : 'Al-Nur Customer',
-        'customerEmail': customerEmail.trim().isNotEmpty ? customerEmail.trim() : 'customer@alnurstore.com',
+        'customerName': customerName.trim().isNotEmpty
+            ? customerName.trim()
+            : 'Al-Nur Customer',
+        'customerEmail': customerEmail.trim().isNotEmpty
+            ? customerEmail.trim()
+            : 'customer@alnurstore.com',
         'paymentReference': paymentRef,
-        'paymentDescription': 'Al-Nur Store Order $orderRef (₦${amount.toStringAsFixed(0)})',
+        'paymentDescription':
+            'Al-Nur Store Order $orderRef (₦${amount.toStringAsFixed(0)})',
         'currencyCode': 'NGN',
         'contractCode': monnifyContractCode,
         'redirectUrl': effectiveRedirect,
@@ -305,16 +357,24 @@ class OrderEndpoint extends Endpoint {
       });
 
       initReq.write(payload);
-      final initResp = await initReq.close().timeout(const Duration(seconds: 15));
+      final initResp = await initReq.close().timeout(
+        const Duration(seconds: 15),
+      );
       final initBody = await initResp.transform(utf8.decoder).join();
 
       if (initResp.statusCode == 200) {
         final initData = jsonDecode(initBody) as Map<String, dynamic>;
         final checkoutUrl = initData['responseBody']?['checkoutUrl'] as String?;
-        session.log('Monnify payment initialized successfully: $checkoutUrl', level: LogLevel.info);
+        session.log(
+          'Monnify payment initialized successfully: $checkoutUrl',
+          level: LogLevel.info,
+        );
         return checkoutUrl;
       } else {
-        session.log('Monnify init-transaction failed: ${initResp.statusCode} -> $initBody', level: LogLevel.error);
+        session.log(
+          'Monnify init-transaction failed: ${initResp.statusCode} -> $initBody',
+          level: LogLevel.error,
+        );
         return null;
       }
     } catch (e) {
@@ -405,8 +465,10 @@ class OrderEndpoint extends Endpoint {
           totalAmount: order.totalAmount,
           canonicalStatus: canonicalStatus,
         ).timeout(const Duration(seconds: 8)).catchError((e) {
-          session.log('Failed to dispatch status email: $e',
-              level: LogLevel.warning);
+          session.log(
+            'Failed to dispatch status email: $e',
+            level: LogLevel.warning,
+          );
           return false;
         }),
       );
@@ -435,7 +497,10 @@ class OrderEndpoint extends Endpoint {
     }
     order.paymentStatus = cleanStatus;
     if (paymentReference != null && paymentReference.isNotEmpty) {
-      order.paymentReference = InputSanitizer.text(paymentReference, maxLength: 120);
+      order.paymentReference = InputSanitizer.text(
+        paymentReference,
+        maxLength: 120,
+      );
     }
     order.updatedAt = DateTime.now();
 

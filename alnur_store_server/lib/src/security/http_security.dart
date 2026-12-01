@@ -34,17 +34,22 @@ class HttpSecurity {
     try {
       final configured = Serverpod.instance.getPassword('corsAllowedOrigins');
       if (configured != null) {
-        extra.addAll(configured
-            .split(',')
-            .map((o) => o.trim().replaceAll(RegExp(r'/+$'), ''))
-            .where((o) => o.startsWith('https://') || o.startsWith('http://')));
+        extra.addAll(
+          configured
+              .split(',')
+              .map((o) => o.trim().replaceAll(RegExp(r'/+$'), ''))
+              .where(
+                (o) => o.startsWith('https://') || o.startsWith('http://'),
+              ),
+        );
       }
     } catch (_) {}
     return _origins = {..._defaultOrigins, ...extra};
   }
 
-  static final RegExp _localOrigin =
-      RegExp(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$');
+  static final RegExp _localOrigin = RegExp(
+    r'^http://(localhost|127\.0\.0\.1)(:\d+)?$',
+  );
 
   static bool isAllowedOrigin(String origin) {
     if (allowedOrigins.contains(origin)) return true;
@@ -87,7 +92,11 @@ class HttpSecurity {
     final connect = [
       "'self'",
       'https://*.serverpod.space',
-      if (!_isProduction) ...['http://localhost:8080', 'http://127.0.0.1:8080', 'http://localhost:8082'],
+      if (!_isProduction) ...[
+        'http://localhost:8080',
+        'http://127.0.0.1:8080',
+        'http://localhost:8082',
+      ],
     ].join(' ');
     return [
       "default-src 'self'",
@@ -115,7 +124,9 @@ class HttpSecurity {
     mh['X-Content-Type-Options'] = ['nosniff'];
     mh['Referrer-Policy'] = ['strict-origin-when-cross-origin'];
     mh['X-Frame-Options'] = [denyFraming ? 'DENY' : 'SAMEORIGIN'];
-    mh['Permissions-Policy'] = ['camera=(), microphone=(), geolocation=(), payment=(), usb=()'];
+    mh['Permissions-Policy'] = [
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    ];
     if (_isProduction) {
       mh['Strict-Transport-Security'] = ['max-age=31536000; includeSubDomains'];
     }
@@ -138,7 +149,9 @@ class HttpSecurity {
             mh['Content-Security-Policy'] = [_adminCsp()];
             mh['Cross-Origin-Opener-Policy'] = ['same-origin'];
           } else if (!api) {
-            mh['Content-Security-Policy'] = ["frame-ancestors 'self'; object-src 'none'; base-uri 'self'"];
+            mh['Content-Security-Policy'] = [
+              "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+            ];
           }
           if (api) mh['Cache-Control'] = ['no-store'];
         }),

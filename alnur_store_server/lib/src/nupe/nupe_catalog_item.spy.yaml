@@ -1,0 +1,19 @@
+### One song, album, artist, genre or playlist of the Nupe Songs catalog.
+class: NupeCatalogItem
+table: nupe_catalog_item
+serverOnly: true
+fields:
+  ### "song", "album", "artist", "genre", "playlist", or "meta" (bookkeeping).
+  kind: String
+  ### Public id of the item, unique within its kind.
+  itemId: int
+  ### The item as JSON, in the shape served by the REST API.
+  data: String
+  ### Play / download totals (songs only).
+  streams: int, default=0
+  downloads: int, default=0
+  updatedAt: DateTime
+indexes:
+  nupe_catalog_item_kind_item_idx:
+    fields: kind, itemId
+    unique: true

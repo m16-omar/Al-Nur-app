@@ -16,8 +16,14 @@ void main() {
         'totalAmount': 28500.0,
       };
 
-      final hash1 = IdempotencyManager.generateRequestHash('order.createOrder', payload1);
-      final hash2 = IdempotencyManager.generateRequestHash('order.createOrder', payload2);
+      final hash1 = IdempotencyManager.generateRequestHash(
+        'order.createOrder',
+        payload1,
+      );
+      final hash2 = IdempotencyManager.generateRequestHash(
+        'order.createOrder',
+        payload2,
+      );
 
       expect(hash1, equals(hash2));
     });
@@ -33,8 +39,14 @@ void main() {
         'totalAmount': 35000.0, // Different amount
       };
 
-      final hash1 = IdempotencyManager.generateRequestHash('order.createOrder', payload1);
-      final hash2 = IdempotencyManager.generateRequestHash('order.createOrder', payload2);
+      final hash1 = IdempotencyManager.generateRequestHash(
+        'order.createOrder',
+        payload1,
+      );
+      final hash2 = IdempotencyManager.generateRequestHash(
+        'order.createOrder',
+        payload2,
+      );
 
       expect(hash1, isNot(equals(hash2)));
     });
@@ -44,8 +56,14 @@ void main() {
         'totalAmount': 28500.0,
       };
 
-      final hash1 = IdempotencyManager.generateRequestHash('order.createOrder', payload);
-      final hash2 = IdempotencyManager.generateRequestHash('order.previewOrder', payload);
+      final hash1 = IdempotencyManager.generateRequestHash(
+        'order.createOrder',
+        payload,
+      );
+      final hash2 = IdempotencyManager.generateRequestHash(
+        'order.previewOrder',
+        payload,
+      );
 
       expect(hash1, isNot(equals(hash2)));
     });
