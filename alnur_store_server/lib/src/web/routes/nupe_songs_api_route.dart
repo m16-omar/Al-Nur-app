@@ -688,6 +688,75 @@ class _NupeApiCall {
       );
     }
 
+    // GET /api/studio/song-requests
+    if (normalizedPath == '/api/studio/song-requests' &&
+        request.method == Method.get) {
+      if (_StudioAdminAuth.validate(request) == null) {
+        return _jsonResponse({
+          'error': 'Nupe Studio admin sign-in required.',
+        }, statusCode: 401);
+      }
+      final requests = await NupeSongRequest.db.find(
+        session,
+        orderBy: (t) => t.createdAt,
+        orderDescending: true,
+        limit: 1000,
+      );
+      final ids = requests.map((r) => r.listenerId).toSet();
+      final people = ids.isEmpty
+          ? <NupeListener>[]
+          : await NupeListener.db.find(session, where: (t) => t.id.inSet(ids));
+      final byId = {for (final l in people) l.id!: l};
+      return _jsonResponse({
+        'requests': requests.map((r) => _songRequestJson(r, byId)).toList(),
+      });
+    }
+
+    // PUT /api/studio/song-requests/<id>  {status: pending|added|declined}
+    final songRequestMatch = RegExp(
+      r'^/api/studio/song-requests/(\d+)$',
+    ).firstMatch(normalizedPath);
+    if (songRequestMatch != null && request.method == Method.put) {
+      if (_StudioAdminAuth.validate(request) == null) {
+        return _jsonResponse({
+          'error': 'Nupe Studio admin sign-in required.',
+        }, statusCode: 401);
+      }
+      final songRequest = await NupeSongRequest.db.findById(
+        session,
+        int.parse(songRequestMatch.group(1)!),
+      );
+      if (songRequest == null) {
+        return _jsonResponse({'error': 'Request not found.'}, statusCode: 404);
+      }
+      Object? status;
+      try {
+        status = (jsonDecode(await request.readAsString()) as Map)['status'];
+      } catch (_) {}
+      if (status is! String ||
+          !const {'pending', 'added', 'declined'}.contains(status)) {
+        return _jsonResponse({
+          'error': 'status must be pending, added or declined.',
+        }, statusCode: 400);
+      }
+      songRequest.status = status;
+      songRequest.resolvedAt = status == 'pending'
+          ? null
+          : DateTime.now().toUtc();
+      await NupeSongRequest.db.updateRow(
+        session,
+        songRequest,
+        columns: (t) => [t.status, t.resolvedAt],
+      );
+      final listener = await NupeListener.db.findById(
+        session,
+        songRequest.listenerId,
+      );
+      return _jsonResponse(
+        _songRequestJson(songRequest, {songRequest.listenerId: ?listener}),
+      );
+    }
+
     // ---- Nupe Studio: file uploads (songs, artwork, images) — admin only ----
     if (normalizedPath == '/api/studio/uploads' ||
         normalizedPath.startsWith('/api/studio/uploads/')) {
@@ -818,6 +887,72 @@ class _NupeApiCall {
       return _jsonResponse({
         'id': report.id,
         'status': report.status,
+      }, statusCode: 201);
+    }
+
+    // POST /api/song-requests  {title, artist?, note?}
+    // Sent by the web player and the app; requires a signed-in listener.
+    if (normalizedPath == '/api/song-requests' &&
+        request.method == Method.post) {
+      if (listenerId == null) {
+        return _authError('Sign in to request a song.', 401);
+      }
+      final listener = await NupeListener.db.findById(session, listenerId);
+      if (listener == null || listener.isDisabled) {
+        return _authError('This account has been disabled.', 403);
+      }
+      String title, artist, note;
+      try {
+        final data =
+            jsonDecode(await request.readAsString(maxLength: 16384)) as Map;
+        String field(String name) =>
+            data[name] is String ? (data[name] as String) : '';
+        title = _clip(field('title'), 120);
+        artist = _clip(field('artist'), 120);
+        note = _clip(field('note'), 500);
+      } catch (_) {
+        return _authError('Invalid request body.', 400);
+      }
+      if (title.isEmpty) return _authError('Enter the song title.', 400);
+
+      // The same song asked for again while it is still waiting isn't stored twice.
+      final waiting = await NupeSongRequest.db.find(
+        session,
+        where: (t) =>
+            t.listenerId.equals(listenerId) & t.status.equals('pending'),
+      );
+      String key(String title, String? artist) =>
+          '${title.toLowerCase()}|${(artist ?? '').toLowerCase()}';
+      final same = waiting
+          .where((r) => key(r.title, r.artist) == key(title, artist))
+          .firstOrNull;
+      if (same != null) {
+        return _jsonResponse({
+          'id': same.id,
+          'status': same.status,
+          'already_requested': true,
+        });
+      }
+      if (!RateLimiter.hit(
+        'song-request|$listenerId',
+        max: 10,
+        window: const Duration(hours: 1),
+      )) {
+        return _tooMany('song-request|$listenerId');
+      }
+      final saved = await NupeSongRequest.db.insertRow(
+        session,
+        NupeSongRequest(
+          title: title,
+          artist: artist.isEmpty ? null : artist,
+          note: note.isEmpty ? null : note,
+          listenerId: listenerId,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+      return _jsonResponse({
+        'id': saved.id,
+        'status': saved.status,
       }, statusCode: 201);
     }
 
@@ -2162,6 +2297,29 @@ class _NupeApiCall {
       final i = _playlists.indexWhere((p) => p['id'] == n);
       if (i != -1) _playlists[i] = {..._playlists[i], 'status': 'draft'};
     }
+  }
+
+  Map<String, dynamic> _songRequestJson(
+    NupeSongRequest r,
+    Map<int, NupeListener> people,
+  ) {
+    final l = people[r.listenerId];
+    return {
+      'id': r.id,
+      'title': r.title,
+      'artist': r.artist,
+      'note': r.note,
+      'listener': {
+        'id': r.listenerId,
+        'full_name': l == null
+            ? 'Deleted listener'
+            : NupeListenerService.fullName(l),
+        'email': l?.email ?? '',
+      },
+      'status': r.status,
+      'created_at': r.createdAt.toIso8601String(),
+      'resolved_at': r.resolvedAt?.toIso8601String(),
+    };
   }
 
   Map<String, dynamic> _reportJson(

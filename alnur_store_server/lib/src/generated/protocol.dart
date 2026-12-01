@@ -27,20 +27,21 @@ import 'nupe/nupe_media_chunk.dart' as _i11;
 import 'nupe/nupe_media_file.dart' as _i12;
 import 'nupe/nupe_play_event.dart' as _i13;
 import 'nupe/nupe_report.dart' as _i14;
-import 'orders/store_order.dart' as _i15;
-import 'products/store_product.dart' as _i16;
-import 'security/rate_limit_exception.dart' as _i17;
-import 'storage/upload_result.dart' as _i18;
-import 'users/user_account_info.dart' as _i19;
-import 'users/user_address.dart' as _i20;
+import 'nupe/nupe_song_request.dart' as _i15;
+import 'orders/store_order.dart' as _i16;
+import 'products/store_product.dart' as _i17;
+import 'security/rate_limit_exception.dart' as _i18;
+import 'storage/upload_result.dart' as _i19;
+import 'users/user_account_info.dart' as _i20;
+import 'users/user_address.dart' as _i21;
 import 'package:alnur_store_server/src/generated/categories/store_category.dart'
-    as _i21;
-import 'package:alnur_store_server/src/generated/orders/store_order.dart'
     as _i22;
-import 'package:alnur_store_server/src/generated/products/store_product.dart'
+import 'package:alnur_store_server/src/generated/orders/store_order.dart'
     as _i23;
-import 'package:alnur_store_server/src/generated/users/user_address.dart'
+import 'package:alnur_store_server/src/generated/products/store_product.dart'
     as _i24;
+import 'package:alnur_store_server/src/generated/users/user_address.dart'
+    as _i25;
 export 'ai/ai_stylist.dart';
 export 'categories/store_category.dart';
 export 'greetings/greeting.dart';
@@ -51,6 +52,7 @@ export 'nupe/nupe_media_chunk.dart';
 export 'nupe/nupe_media_file.dart';
 export 'nupe/nupe_play_event.dart';
 export 'nupe/nupe_report.dart';
+export 'nupe/nupe_song_request.dart';
 export 'orders/store_order.dart';
 export 'products/store_product.dart';
 export 'security/rate_limit_exception.dart';
@@ -777,6 +779,111 @@ class Protocol extends _i1.SerializationManagerServer {
       managed: true,
     ),
     _i2.TableDefinition(
+      name: 'nupe_song_request',
+      dartName: 'NupeSongRequest',
+      schema: 'public',
+      module: 'alnur_store',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'nupe_song_request_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'title',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'artist',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'note',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'listenerId',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'status',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+          columnDefault: '\'pending\'::text',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'resolvedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'nupe_song_request_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'nupe_song_request_created_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'createdAt',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'nupe_song_request_listener_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'listenerId',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
       name: 'store_category',
       dartName: 'StoreCategory',
       schema: 'public',
@@ -1331,23 +1438,26 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i14.NupeReport) {
       return _i14.NupeReport.fromJson(data) as T;
     }
-    if (t == _i15.StoreOrder) {
-      return _i15.StoreOrder.fromJson(data) as T;
+    if (t == _i15.NupeSongRequest) {
+      return _i15.NupeSongRequest.fromJson(data) as T;
     }
-    if (t == _i16.StoreProduct) {
-      return _i16.StoreProduct.fromJson(data) as T;
+    if (t == _i16.StoreOrder) {
+      return _i16.StoreOrder.fromJson(data) as T;
     }
-    if (t == _i17.RateLimitException) {
-      return _i17.RateLimitException.fromJson(data) as T;
+    if (t == _i17.StoreProduct) {
+      return _i17.StoreProduct.fromJson(data) as T;
     }
-    if (t == _i18.StorageUploadResult) {
-      return _i18.StorageUploadResult.fromJson(data) as T;
+    if (t == _i18.RateLimitException) {
+      return _i18.RateLimitException.fromJson(data) as T;
     }
-    if (t == _i19.UserAccountInfo) {
-      return _i19.UserAccountInfo.fromJson(data) as T;
+    if (t == _i19.StorageUploadResult) {
+      return _i19.StorageUploadResult.fromJson(data) as T;
     }
-    if (t == _i20.UserAddress) {
-      return _i20.UserAddress.fromJson(data) as T;
+    if (t == _i20.UserAccountInfo) {
+      return _i20.UserAccountInfo.fromJson(data) as T;
+    }
+    if (t == _i21.UserAddress) {
+      return _i21.UserAddress.fromJson(data) as T;
     }
     if (t == _i1.getType<_i5.AiStylistResponse?>()) {
       return (data != null ? _i5.AiStylistResponse.fromJson(data) : null) as T;
@@ -1379,36 +1489,39 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i14.NupeReport?>()) {
       return (data != null ? _i14.NupeReport.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i15.StoreOrder?>()) {
-      return (data != null ? _i15.StoreOrder.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i15.NupeSongRequest?>()) {
+      return (data != null ? _i15.NupeSongRequest.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i16.StoreProduct?>()) {
-      return (data != null ? _i16.StoreProduct.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i16.StoreOrder?>()) {
+      return (data != null ? _i16.StoreOrder.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i17.RateLimitException?>()) {
-      return (data != null ? _i17.RateLimitException.fromJson(data) : null)
+    if (t == _i1.getType<_i17.StoreProduct?>()) {
+      return (data != null ? _i17.StoreProduct.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i18.RateLimitException?>()) {
+      return (data != null ? _i18.RateLimitException.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i18.StorageUploadResult?>()) {
-      return (data != null ? _i18.StorageUploadResult.fromJson(data) : null)
+    if (t == _i1.getType<_i19.StorageUploadResult?>()) {
+      return (data != null ? _i19.StorageUploadResult.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i19.UserAccountInfo?>()) {
-      return (data != null ? _i19.UserAccountInfo.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i20.UserAccountInfo?>()) {
+      return (data != null ? _i20.UserAccountInfo.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i20.UserAddress?>()) {
-      return (data != null ? _i20.UserAddress.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i21.UserAddress?>()) {
+      return (data != null ? _i21.UserAddress.fromJson(data) : null) as T;
     }
-    if (t == List<_i16.StoreProduct>) {
+    if (t == List<_i17.StoreProduct>) {
       return (data as List)
-              .map((e) => deserialize<_i16.StoreProduct>(e))
+              .map((e) => deserialize<_i17.StoreProduct>(e))
               .toList()
           as T;
     }
-    if (t == _i1.getType<List<_i16.StoreProduct>?>()) {
+    if (t == _i1.getType<List<_i17.StoreProduct>?>()) {
       return (data != null
               ? (data as List)
-                    .map((e) => deserialize<_i16.StoreProduct>(e))
+                    .map((e) => deserialize<_i17.StoreProduct>(e))
                     .toList()
               : null)
           as T;
@@ -1422,25 +1535,25 @@ class Protocol extends _i1.SerializationManagerServer {
               : null)
           as T;
     }
-    if (t == List<_i21.StoreCategory>) {
+    if (t == List<_i22.StoreCategory>) {
       return (data as List)
-              .map((e) => deserialize<_i21.StoreCategory>(e))
+              .map((e) => deserialize<_i22.StoreCategory>(e))
               .toList()
           as T;
     }
-    if (t == List<_i22.StoreOrder>) {
-      return (data as List).map((e) => deserialize<_i22.StoreOrder>(e)).toList()
+    if (t == List<_i23.StoreOrder>) {
+      return (data as List).map((e) => deserialize<_i23.StoreOrder>(e)).toList()
           as T;
     }
-    if (t == List<_i23.StoreProduct>) {
+    if (t == List<_i24.StoreProduct>) {
       return (data as List)
-              .map((e) => deserialize<_i23.StoreProduct>(e))
+              .map((e) => deserialize<_i24.StoreProduct>(e))
               .toList()
           as T;
     }
-    if (t == List<_i24.UserAddress>) {
+    if (t == List<_i25.UserAddress>) {
       return (data as List)
-              .map((e) => deserialize<_i24.UserAddress>(e))
+              .map((e) => deserialize<_i25.UserAddress>(e))
               .toList()
           as T;
     }
@@ -1468,12 +1581,13 @@ class Protocol extends _i1.SerializationManagerServer {
       _i12.NupeMediaFile => 'NupeMediaFile',
       _i13.NupePlayEvent => 'NupePlayEvent',
       _i14.NupeReport => 'NupeReport',
-      _i15.StoreOrder => 'StoreOrder',
-      _i16.StoreProduct => 'StoreProduct',
-      _i17.RateLimitException => 'RateLimitException',
-      _i18.StorageUploadResult => 'StorageUploadResult',
-      _i19.UserAccountInfo => 'UserAccountInfo',
-      _i20.UserAddress => 'UserAddress',
+      _i15.NupeSongRequest => 'NupeSongRequest',
+      _i16.StoreOrder => 'StoreOrder',
+      _i17.StoreProduct => 'StoreProduct',
+      _i18.RateLimitException => 'RateLimitException',
+      _i19.StorageUploadResult => 'StorageUploadResult',
+      _i20.UserAccountInfo => 'UserAccountInfo',
+      _i21.UserAddress => 'UserAddress',
       _ => null,
     };
   }
@@ -1508,17 +1622,19 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'NupePlayEvent';
       case _i14.NupeReport():
         return 'NupeReport';
-      case _i15.StoreOrder():
+      case _i15.NupeSongRequest():
+        return 'NupeSongRequest';
+      case _i16.StoreOrder():
         return 'StoreOrder';
-      case _i16.StoreProduct():
+      case _i17.StoreProduct():
         return 'StoreProduct';
-      case _i17.RateLimitException():
+      case _i18.RateLimitException():
         return 'RateLimitException';
-      case _i18.StorageUploadResult():
+      case _i19.StorageUploadResult():
         return 'StorageUploadResult';
-      case _i19.UserAccountInfo():
+      case _i20.UserAccountInfo():
         return 'UserAccountInfo';
-      case _i20.UserAddress():
+      case _i21.UserAddress():
         return 'UserAddress';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -1572,23 +1688,26 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'NupeReport') {
       return deserialize<_i14.NupeReport>(data['data']);
     }
+    if (dataClassName == 'NupeSongRequest') {
+      return deserialize<_i15.NupeSongRequest>(data['data']);
+    }
     if (dataClassName == 'StoreOrder') {
-      return deserialize<_i15.StoreOrder>(data['data']);
+      return deserialize<_i16.StoreOrder>(data['data']);
     }
     if (dataClassName == 'StoreProduct') {
-      return deserialize<_i16.StoreProduct>(data['data']);
+      return deserialize<_i17.StoreProduct>(data['data']);
     }
     if (dataClassName == 'RateLimitException') {
-      return deserialize<_i17.RateLimitException>(data['data']);
+      return deserialize<_i18.RateLimitException>(data['data']);
     }
     if (dataClassName == 'StorageUploadResult') {
-      return deserialize<_i18.StorageUploadResult>(data['data']);
+      return deserialize<_i19.StorageUploadResult>(data['data']);
     }
     if (dataClassName == 'UserAccountInfo') {
-      return deserialize<_i19.UserAccountInfo>(data['data']);
+      return deserialize<_i20.UserAccountInfo>(data['data']);
     }
     if (dataClassName == 'UserAddress') {
-      return deserialize<_i20.UserAddress>(data['data']);
+      return deserialize<_i21.UserAddress>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -1642,14 +1761,16 @@ class Protocol extends _i1.SerializationManagerServer {
         return _i13.NupePlayEvent.t;
       case _i14.NupeReport:
         return _i14.NupeReport.t;
-      case _i15.StoreOrder:
-        return _i15.StoreOrder.t;
-      case _i16.StoreProduct:
-        return _i16.StoreProduct.t;
-      case _i19.UserAccountInfo:
-        return _i19.UserAccountInfo.t;
-      case _i20.UserAddress:
-        return _i20.UserAddress.t;
+      case _i15.NupeSongRequest:
+        return _i15.NupeSongRequest.t;
+      case _i16.StoreOrder:
+        return _i16.StoreOrder.t;
+      case _i17.StoreProduct:
+        return _i17.StoreProduct.t;
+      case _i20.UserAccountInfo:
+        return _i20.UserAccountInfo.t;
+      case _i21.UserAddress:
+        return _i21.UserAddress.t;
     }
     return null;
   }
