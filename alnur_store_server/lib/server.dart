@@ -135,6 +135,13 @@ void run(List<String> args) async {
   // Uploaded Nupe songs / artwork stored in Serverpod database storage.
   pod.webServer.addRoute(NupeMediaRoute(), '/media/**');
 
+  // The Nupe Songs listener website (Flutter web build of the Nupe Songs app,
+  // built with --base-href /nupe/). Linked from the Studio's "Live" badge.
+  final nupeWebDir = Directory(Uri(path: 'web/nupe').toFilePath());
+  if (nupeWebDir.existsSync()) {
+    pod.webServer.addRoute(FlutterRoute(nupeWebDir), '/nupe');
+  }
+
   // Checks if the flutter web app has been built and serves it if it has.
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
   if (appDir.existsSync()) {

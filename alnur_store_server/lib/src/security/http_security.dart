@@ -120,6 +120,9 @@ class HttpSecurity {
       path == '/nupe-admin' ||
       path.startsWith('/nupe-admin/');
 
+  static bool _isNupeWebPath(String path) =>
+      path == '/nupe' || path.startsWith('/nupe/');
+
   static void _baseHeaders(MutableHeaders mh, {required bool denyFraming}) {
     mh['X-Content-Type-Options'] = ['nosniff'];
     mh['Referrer-Policy'] = ['strict-origin-when-cross-origin'];
@@ -154,6 +157,13 @@ class HttpSecurity {
             ];
           }
           if (api) mh['Cache-Control'] = ['no-store'];
+          if (_isNupeWebPath(path)) {
+            // FlutterRoute adds COOP/COEP for WASM threads. The Nupe website is
+            // a JS build that streams audio and artwork from Cloudinary and
+            // loads CanvasKit from gstatic; `require-corp` would block those.
+            mh.remove('Cross-Origin-Embedder-Policy');
+            mh.remove('Cross-Origin-Opener-Policy');
+          }
         }),
       );
       if (api) res = _applyCors(req, res);
